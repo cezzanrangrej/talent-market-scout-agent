@@ -105,3 +105,25 @@ def test_app_run_scout_and_save_outputs(tmp_path: Path) -> None:
     assert md_path.exists()
     assert '"currency": "EUR"' in json_path.read_text(encoding="utf-8")
     assert "# Talent Market Brief:" in md_path.read_text(encoding="utf-8")
+
+def test_graph_broaden_loop_caps_at_two_retries(monkeypatch) -> None:
+    from src import nodes
+    from src.graph import build_graph
+
+    calls = {"count": 0}
+
+    def fake_empty_fetch(**kwargs):
+        calls["count"] += 1
+        return {"count": 0, "jobs": []}
+
+    monkeypatch.setattr(nodes, "fetch_adzuna_jobs", fake_empty_fetch)
+
+    graph = build_graph()
+    result = graph.invoke(
+        {"raw_query": "Senior Quantum Compiler Engineer in Austin, TX", "mock_mode": True},
+        config={"configurable": {"thread_id": "test-broaden-cap"}},
+    )
+    assert result["retry_count"] == 2
+    assert len(result["deduped_jobs"]) == 0
+    assert any("broaden: retry 1" in t for t in result["trace"])
+    assert any("broaden: retry 2" in t for t in result["trace"])
