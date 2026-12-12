@@ -55,6 +55,31 @@ class ParsedQuery(BaseModel):
         default_factory=list,
         description="Reasons the request may need user clarification before searching.",
     )
+    is_job_query: bool = Field(
+        default=True,
+        description="True if input asks about hiring/job markets/roles/salaries; False for greetings or off-topic chat.",
+    )
+    off_topic_reason: str | None = Field(
+        default=None,
+        description="Short explanation when is_job_query is False.",
+    )
+    requested_currency: str | None = Field(
+        default=None,
+        description="Explicit 3-letter ISO currency requested for display (e.g., 'USD', 'INR', 'GBP', 'EUR').",
+    )
+    remember_preference: bool = Field(
+        default=False,
+        description="True if user asked to remember/persist a currency, country, or work-mode preference.",
+    )
+
+
+class UserPreferences(BaseModel):
+    """Long-term user preferences persisted across runs via LangGraph Store."""
+
+    preferred_currency: str | None = Field(default=None)
+    preferred_country: str | None = Field(default=None)
+    preferred_location: str | None = Field(default=None)
+    remote_only: bool | None = Field(default=None)
 
 
 class SearchQuerySpec(BaseModel):
@@ -112,10 +137,13 @@ class SalaryStats(BaseModel):
     """Deterministic compensation statistics."""
 
     currency: str = "USD"
+    native_currency: str | None = None
+    fx_rate_applied: float | None = None
     reported_count: int = 0
     predicted_count: int = 0
     total_with_salary: int = 0
     missing_count: int = 0
+    suspicious_low_count: int = 0
     coverage_ratio: float = 0.0
     min: float | None = None
     p10: float | None = None
@@ -141,6 +169,7 @@ class VolumeMetrics(BaseModel):
     remote_share: float = 0.0
     recency_7d: int = 0
     recency_14d: int = 0
+    recency_15_30d: int = 0
     recency_30d_plus: int = 0
     contract_time_breakdown: dict[str, int] = Field(default_factory=dict)
     contract_type_breakdown: dict[str, int] = Field(default_factory=dict)
@@ -192,8 +221,10 @@ class AgentState(TypedDict, total=False):
     user_clarification: str | None
     clarification_attempts: int
     needs_clarification: bool
+    out_of_scope: bool
     clarifying_question: str | None
     parsed_query: dict[str, Any] | None
+    user_preferences: dict[str, Any] | None
     search_plan: dict[str, Any] | None
     effective_location: str | None
     retry_count: int
@@ -201,6 +232,7 @@ class AgentState(TypedDict, total=False):
     deduped_jobs: list[dict[str, Any]]
     total_market_count: int
     fetch_errors: list[str]
+    fatal_error: bool
     analytics: dict[str, Any] | None
     brief_structured: dict[str, Any] | None
     brief_markdown: str

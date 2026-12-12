@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Annotated, Any
 
 import requests
-from langchain_core.tools import tool
+from langchain_core.tools import InjectedToolArg, tool
 from pydantic import BaseModel, Field
 from tenacity import (
     retry,
@@ -520,9 +520,14 @@ class AdzunaSearchInput(BaseModel):
     what: str = Field(..., description="Job title or skill keywords to search.")
     where: str | None = Field(default=None, description="Optional city, state, or region.")
     country: str = Field(default="us", description="Two-letter Adzuna country code (e.g. us, gb, ca).")
-    results_per_page: int = Field(default=25, ge=1, le=50)
+    results_per_page: int = Field(default=50, ge=1, le=50)
     max_days_old: int = Field(default=30, ge=1, le=90)
     page: int = Field(default=1, ge=1, le=10)
+    full_time: bool | None = Field(default=None, description="Filter to full-time roles when True.")
+    permanent: bool | None = Field(default=None, description="Filter to permanent roles when True.")
+    contract: bool | None = Field(default=None, description="Filter to contract roles when True.")
+    source_query: Annotated[str, InjectedToolArg] = ""
+    mock_mode: Annotated[bool, InjectedToolArg] = False
 
 
 @tool("search_adzuna_jobs", args_schema=AdzunaSearchInput)
@@ -530,9 +535,14 @@ def search_adzuna_jobs(
     what: str,
     where: str | None = None,
     country: str = "us",
-    results_per_page: int = 25,
+    results_per_page: int = 50,
     max_days_old: int = 30,
     page: int = 1,
+    full_time: bool | None = None,
+    permanent: bool | None = None,
+    contract: bool | None = None,
+    source_query: Annotated[str, InjectedToolArg] = "",
+    mock_mode: Annotated[bool, InjectedToolArg] = False,
 ) -> dict[str, Any]:
     """Search active job postings on Adzuna and return normalized job records and total market count."""
     return fetch_adzuna_jobs(
@@ -542,5 +552,9 @@ def search_adzuna_jobs(
         results_per_page=results_per_page,
         max_days_old=max_days_old,
         page=page,
-        source_query=what,
+        full_time=full_time,
+        permanent=permanent,
+        contract=contract,
+        source_query=source_query or what,
+        mock_mode=mock_mode,
     )

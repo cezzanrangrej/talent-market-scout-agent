@@ -1,9 +1,10 @@
 {
-  "generated_at": "2026-12-12T10:23:54.552562+00:00",
+  "generated_at": "2026-12-12T12:11:15.843623+00:00",
   "mode": "live",
   "raw_query": "Senior Backend Engineer in India",
   "user_clarification": null,
   "retry_count": 0,
+  "effective_location": "IN (Country-wide)",
   "parsed_query": {
     "role": "Senior Backend Engineer",
     "keywords": [],
@@ -13,18 +14,18 @@
     "seniority": "senior",
     "employment_type": "unspecified",
     "max_days_old": 30,
-    "results_per_query": 20,
+    "results_per_query": 50,
     "ambiguity_reasons": []
   },
   "search_plan": {
-    "rationale": "Search the exact senior backend role in India, then fetch page 2 of the same query for additional results without broadening the role.",
+    "rationale": "Search the requested senior backend role on page 1, then retrieve page 2 of the same search for additional depth. No location was specified, so where is null.",
     "queries": [
       {
         "label": "senior-backend-page-1",
         "country": "in",
         "what": "Senior Backend Engineer",
         "where": null,
-        "results_per_page": 20,
+        "results_per_page": 50,
         "max_days_old": 30,
         "full_time": null,
         "permanent": null,
@@ -36,7 +37,7 @@
         "country": "in",
         "what": "Senior Backend Engineer",
         "where": null,
-        "results_per_page": 20,
+        "results_per_page": 50,
         "max_days_old": 30,
         "full_time": null,
         "permanent": null,
@@ -48,213 +49,221 @@
   "analytics": {
     "salary": {
       "currency": "INR",
-      "reported_count": 10,
+      "reported_count": 13,
       "predicted_count": 0,
-      "total_with_salary": 10,
-      "missing_count": 30,
-      "coverage_ratio": 0.25,
+      "total_with_salary": 13,
+      "missing_count": 84,
+      "suspicious_low_count": 1,
+      "coverage_ratio": 0.134,
       "min": 240000.0,
-      "p10": 654000.0,
-      "p25": 1643750.0,
-      "median": 2275000.0,
-      "mean": 2281500.0,
-      "p75": 2825000.0,
-      "p90": 4115000.0,
-      "max": 4250000.0,
-      "iqr": 1181250.0,
-      "reported_median": 2275000.0
+      "p10": 620000.0,
+      "p25": 1450000.0,
+      "median": 2300000.0,
+      "mean": 2456923.08,
+      "p75": 3250000.0,
+      "p90": 4220000.0,
+      "max": 4500000.0,
+      "iqr": 1800000.0,
+      "reported_median": 2300000.0
     },
     "volume": {
       "total_api_count": 115,
-      "fetched_count": 40,
-      "deduped_count": 40,
-      "duplicate_count": 0,
-      "duplicate_rate": 0.0,
-      "remote_count": 5,
-      "remote_share": 0.125,
-      "recency_7d": 10,
-      "recency_14d": 11,
-      "recency_30d_plus": 19,
+      "fetched_count": 100,
+      "deduped_count": 97,
+      "duplicate_count": 3,
+      "duplicate_rate": 0.03,
+      "remote_count": 9,
+      "remote_share": 0.0928,
+      "recency_7d": 22,
+      "recency_14d": 22,
+      "recency_15_30d": 52,
+      "recency_30d_plus": 1,
       "contract_time_breakdown": {
-        "unspecified": 9,
-        "full_time": 31
+        "unspecified": 27,
+        "full_time": 70
       },
       "contract_type_breakdown": {
-        "contract": 2,
-        "permanent": 5,
-        "unspecified": 33
+        "contract": 4,
+        "permanent": 18,
+        "unspecified": 75
       },
       "top_companies": [
         {
+          "name": "CGI",
+          "count": 3,
+          "share": 0.0309
+        },
+        {
+          "name": "Ramp",
+          "count": 2,
+          "share": 0.0206
+        },
+        {
+          "name": "Databricks",
+          "count": 2,
+          "share": 0.0206
+        },
+        {
+          "name": "Updraft",
+          "count": 2,
+          "share": 0.0206
+        },
+        {
+          "name": "Alcon Research",
+          "count": 2,
+          "share": 0.0206
+        },
+        {
           "name": "Evnek Technologies Pvt Ltd",
           "count": 1,
-          "share": 0.025
+          "share": 0.0103
         },
         {
           "name": "ZOCAAI Technologies Private Limited",
           "count": 1,
-          "share": 0.025
+          "share": 0.0103
         },
         {
           "name": "Check Point Software Technologies",
           "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "Eltropy",
-          "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "Kathreftis AI Pvt. Ltd.",
-          "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "Talent Potential Consulting",
-          "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "Scripbox",
-          "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "LinkedUp Career Solutions",
-          "count": 1,
-          "share": 0.025
+          "share": 0.0103
         }
       ],
       "top_locations": [
         {
           "name": "Bangalore, Karnataka",
-          "count": 14,
-          "share": 0.35
+          "count": 35,
+          "share": 0.3608
         },
         {
           "name": "India",
-          "count": 11,
-          "share": 0.275
+          "count": 31,
+          "share": 0.3196
         },
         {
           "name": "Hyderabad, Telangana",
-          "count": 3,
-          "share": 0.075
-        },
-        {
-          "name": "Pune, Maharashtra",
-          "count": 2,
-          "share": 0.05
+          "count": 7,
+          "share": 0.0722
         },
         {
           "name": "Chennai, Tamil Nadu",
+          "count": 5,
+          "share": 0.0515
+        },
+        {
+          "name": "Pune, Maharashtra",
+          "count": 4,
+          "share": 0.0412
+        },
+        {
+          "name": "Noida, Ghaziabad",
+          "count": 4,
+          "share": 0.0412
+        },
+        {
+          "name": "Mumbai, Maharashtra",
           "count": 2,
-          "share": 0.05
+          "share": 0.0206
         },
         {
           "name": "Kenchanahalli, Bangalore",
           "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "Noida, Ghaziabad",
-          "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "New Delhi, Delhi",
-          "count": 1,
-          "share": 0.025
+          "share": 0.0103
         }
       ],
       "top_categories": [
         {
           "name": "IT Jobs",
-          "count": 28,
-          "share": 0.7
+          "count": 73,
+          "share": 0.7526
         },
         {
           "name": "Engineering Jobs",
-          "count": 12,
-          "share": 0.3
+          "count": 23,
+          "share": 0.2371
+        },
+        {
+          "name": "Accounting & Finance Jobs",
+          "count": 1,
+          "share": 0.0103
         }
       ],
       "top_skills": [
         {
           "name": "Java",
-          "count": 10,
-          "share": 0.25
+          "count": 21,
+          "share": 0.2165
         },
         {
           "name": "Python",
-          "count": 7,
-          "share": 0.175
-        },
-        {
-          "name": "Go",
-          "count": 3,
-          "share": 0.075
-        },
-        {
-          "name": "Kubernetes",
-          "count": 3,
-          "share": 0.075
+          "count": 11,
+          "share": 0.1134
         },
         {
           "name": "AWS",
-          "count": 2,
-          "share": 0.05
+          "count": 6,
+          "share": 0.0619
         },
         {
-          "name": "FastAPI",
-          "count": 2,
-          "share": 0.05
+          "name": "Go",
+          "count": 4,
+          "share": 0.0412
         },
         {
           "name": "PostgreSQL",
-          "count": 1,
-          "share": 0.025
+          "count": 4,
+          "share": 0.0412
+        },
+        {
+          "name": "Kubernetes",
+          "count": 4,
+          "share": 0.0412
+        },
+        {
+          "name": "LLM / GenAI",
+          "count": 4,
+          "share": 0.0412
+        },
+        {
+          "name": "Azure",
+          "count": 4,
+          "share": 0.0412
+        },
+        {
+          "name": "FastAPI",
+          "count": 3,
+          "share": 0.0309
         },
         {
           "name": "Docker",
-          "count": 1,
-          "share": 0.025
+          "count": 2,
+          "share": 0.0206
         },
         {
           "name": "GCP",
           "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "LLM / GenAI",
-          "count": 1,
-          "share": 0.025
+          "share": 0.0103
         },
         {
           "name": "Kafka",
           "count": 1,
-          "share": 0.025
-        },
-        {
-          "name": "SQL",
-          "count": 1,
-          "share": 0.025
+          "share": 0.0103
         }
       ]
     },
     "confidence": {
-      "score": 0.589,
+      "score": 0.619,
       "level": "medium",
       "factors": {
-        "sample_size": 0.8,
-        "salary_coverage": 0.357,
+        "sample_size": 1.0,
+        "salary_coverage": 0.191,
         "reported_salary_ratio": 1.0,
-        "employer_disclosure_rate": 0.25,
+        "employer_disclosure_rate": 0.134,
         "fetch_health": 1.0
       },
       "warnings": [
-        "Low total salary coverage (25%); compensation bands may skew."
+        "Low total salary coverage (13%); compensation bands may skew.",
+        "1 senior/lead salary figure(s) appear suspiciously low (< INR 500,000); possible monthly rate, junior level, or unit mismatch."
       ]
     },
     "sample_postings": [
@@ -295,61 +304,61 @@
         "redirect_url": "https://www.adzuna.in/details/5997996278?utm_medium=api&utm_source=f1c3f6fd"
       },
       {
-        "id": "5984679574",
-        "title": "Senior Backend Engineer",
-        "company": "Stantech AI",
+        "id": "5994593818",
+        "title": "Senior Founding Engineer (Backend)",
+        "company": "LeadFlow AI",
         "location": "India",
-        "salary_min": 2400000.0,
-        "salary_max": 3600000.0,
+        "salary_min": 3000000.0,
+        "salary_max": 6000000.0,
         "salary_is_predicted": false,
         "is_remote": false,
-        "created": "2026-12-01T18:45:21Z",
-        "redirect_url": "https://www.adzuna.in/details/5984679574?utm_medium=api&utm_source=f1c3f6fd"
+        "created": "2026-12-08T18:48:19Z",
+        "redirect_url": "https://www.adzuna.in/details/5994593818?utm_medium=api&utm_source=f1c3f6fd"
       },
       {
-        "id": "5984679636",
-        "title": "Senior Backend Engineer - Java",
-        "company": "Cheerio AI",
+        "id": "5987232945",
+        "title": "Senior Full Stack Engineer (Backend Heavy) | Digital Media Company",
+        "company": "Katapult",
         "location": "Bangalore, Karnataka",
-        "salary_min": 3200000.0,
-        "salary_max": 5000000.0,
+        "salary_min": 2500000.0,
+        "salary_max": 4000000.0,
         "salary_is_predicted": false,
         "is_remote": false,
-        "created": "2026-12-01T18:45:21Z",
-        "redirect_url": "https://www.adzuna.in/details/5984679636?utm_medium=api&utm_source=f1c3f6fd"
+        "created": "2026-12-03T09:40:21Z",
+        "redirect_url": "https://www.adzuna.in/details/5987232945?utm_medium=api&utm_source=f1c3f6fd"
       }
     ]
   },
   "brief": {
-    "headline": "Senior Backend Engineer hiring in India: competitive market with limited salary disclosure",
+    "headline": "Senior Backend Engineer hiring is active across India, with compensation data available for only a small share of listings",
     "hiring_outlook": "Competitive",
-    "executive_summary": "The search returned 115 total API listings, with 40 fetched and deduplicated listings. Hiring activity is recent, with 10 postings in the last 7 days. The sample spans multiple Indian locations, led by Bangalore. Salary data is available for only 10 of the 40 fetched listings, so compensation insights should be treated cautiously.",
+    "executive_summary": "The country-wide search returned 97 deduplicated listings, with 22 postings from the past 7 days. Hiring activity is concentrated in Bangalore, while listings also appear across other Indian locations. Reported compensation centers on \u20b92,300,000, but low salary coverage limits confidence in that benchmark.",
     "compensation_insights": [
-      "Among the 10 listings with reported salaries, the median is \u20b92,275,000 and the mean is \u20b92,281,500.",
-      "The reported salary range is \u20b9240,000\u2013\u20b94,250,000; the interquartile range is \u20b91,181,250.",
-      "Salary coverage is 25%: 10 listings reported salary and 30 did not."
+      "The reported salary median is \u20b92,300,000, based on 13 postings with reported salaries; none of the salary records are predicted.",
+      "The interquartile range is \u20b91,450,000\u2013\u20b93,250,000. Treat this distribution cautiously: salary coverage is 13%, and one senior/lead salary figure is flagged as suspiciously low.",
+      "Compensation benchmarks are not available for 84 listings without salary data."
     ],
     "demand_and_hiring_signals": [
-      "The search found 115 total API listings; 40 were fetched, with 0 duplicates.",
-      "There were 10 postings in the last 7 days and 11 in the last 14 days.",
-      "Of the fetched listings, 31 were classified as full-time and 9 had unspecified contract time."
+      "There are 97 deduplicated listings; 22 are dated within the past 7 days and 52 are dated 15\u201330 days ago.",
+      "Bangalore, Karnataka accounts for 35 listings, followed by India-wide listings at 31 and Hyderabad, Telangana at 7.",
+      "The search was country-wide in India and was not restricted to remote roles. The dataset includes 9 remote listings, a 9.28% share.",
+      "One listing is recorded as older than 30 days, despite the 30-day search window."
     ],
     "skill_and_employer_landscape": [
-      "Java was the most frequently listed skill (10 listings), followed by Python (7), then Go and Kubernetes (3 each).",
-      "Bangalore, Karnataka was the leading listed location (14), followed by India (11) and Hyderabad, Telangana (3). The search specified India but no city.",
-      "The employer landscape is dispersed: each of the eight named top companies accounts for 1 listing."
+      "Java is the most frequently listed skill, appearing in 21 postings, followed by Python in 11 and AWS in 6.",
+      "Go, PostgreSQL, Kubernetes, LLM / GenAI, and Azure each appear in 4 postings.",
+      "CGI leads the listed employers with 3 postings. Ramp, Databricks, Updraft, and Alcon Research each have 2."
     ],
     "caveats_and_confidence": [
-      "Overall confidence is medium (score 0.589).",
-      "The analytics warn that total salary coverage is low (25%), so compensation bands may skew.",
-      "No salary estimates were predicted; all 10 salary figures included in the analytics were reported.",
-      "No broadened-search retries were made (retry count 0).",
-      "Remote-only was not specified as a search restriction; 5 listings were marked remote."
+      "Overall confidence is medium, with a score of 0.619.",
+      "Salary coverage is low: 13% of listings have salary data, so reported compensation may not represent the full market.",
+      "One senior/lead salary figure is flagged as suspiciously low\u2014below INR 500,000\u2014and may reflect a monthly rate, junior level, or unit mismatch.",
+      "No broadened-search retry occurred; the effective search location is India country-wide."
     ],
     "recommended_actions": [
-      "Use the reported median and range as directional benchmarks, and validate compensation directly because 30 of 40 fetched listings lack salary data.",
-      "Prioritize outreach around Java and Python experience, the most frequently listed skills in this sample.",
-      "For a more location-specific view, rerun the search with a target city; the current search covers India without a city filter."
+      "Use the \u20b92,300,000 median as a directional reference rather than a definitive compensation target, and validate salary expectations directly with candidates and employers.",
+      "Prioritize sourcing in Bangalore while keeping national coverage, including India-wide, Hyderabad, Chennai, Pune, and Noida listings.",
+      "Screen for Java and Python experience, and assess AWS, Go, PostgreSQL, Kubernetes, LLM / GenAI, or Azure expertise against the role\u2019s requirements."
     ]
   },
   "fetch_errors": []

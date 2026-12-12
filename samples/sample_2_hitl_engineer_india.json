@@ -1,30 +1,33 @@
 {
-  "generated_at": "2026-12-12T10:30:04.216326+00:00",
+  "generated_at": "2026-12-12T12:12:46.627323+00:00",
   "mode": "live",
   "raw_query": "Engineer in India",
   "user_clarification": "ai engineer in bengaluru",
   "retry_count": 0,
+  "effective_location": "Bengaluru",
   "parsed_query": {
     "role": "AI Engineer",
-    "keywords": [],
+    "keywords": [
+      "AI"
+    ],
     "location": "Bengaluru",
     "country": "in",
     "remote_only": false,
     "seniority": "unspecified",
     "employment_type": "unspecified",
     "max_days_old": 30,
-    "results_per_query": 20,
+    "results_per_query": 50,
     "ambiguity_reasons": []
   },
   "search_plan": {
-    "rationale": "Search for AI Engineer roles in Bengaluru, then fetch page 2 of the same search to add depth while keeping results local.",
+    "rationale": "Search for AI Engineer roles in Bengaluru, then fetch page 2 of the same query to increase local sample depth without broadening the location.",
     "queries": [
       {
-        "label": "AI Engineer \u2014 page 1",
+        "label": "ai_engineer_bengaluru_page1",
         "country": "in",
-        "what": "AI Engineer",
+        "what": "AI Engineer AI",
         "where": "Bengaluru",
-        "results_per_page": 20,
+        "results_per_page": 50,
         "max_days_old": 30,
         "full_time": null,
         "permanent": null,
@@ -32,11 +35,11 @@
         "page": 1
       },
       {
-        "label": "AI Engineer \u2014 page 2",
+        "label": "ai_engineer_bengaluru_page2",
         "country": "in",
-        "what": "AI Engineer",
+        "what": "AI Engineer AI",
         "where": "Bengaluru",
-        "results_per_page": 20,
+        "results_per_page": 50,
         "max_days_old": 30,
         "full_time": null,
         "permanent": null,
@@ -48,259 +51,307 @@
   "analytics": {
     "salary": {
       "currency": "INR",
-      "reported_count": 3,
+      "reported_count": 4,
       "predicted_count": 0,
-      "total_with_salary": 3,
-      "missing_count": 35,
-      "coverage_ratio": 0.0789,
-      "min": 2000000.0,
-      "p10": 2060000.0,
-      "p25": 2150000.0,
-      "median": 2300000.0,
-      "mean": 2266666.67,
-      "p75": 2400000.0,
-      "p90": 2460000.0,
-      "max": 2500000.0,
-      "iqr": 250000.0,
-      "reported_median": 2300000.0
+      "total_with_salary": 4,
+      "missing_count": 79,
+      "suspicious_low_count": 0,
+      "coverage_ratio": 0.0482,
+      "min": 1250000.0,
+      "p10": 1805000.0,
+      "p25": 2637500.0,
+      "median": 3300000.0,
+      "mean": 2962500.0,
+      "p75": 3625000.0,
+      "p90": 3850000.0,
+      "max": 4000000.0,
+      "iqr": 987500.0,
+      "reported_median": 3300000.0
     },
     "volume": {
-      "total_api_count": 1441,
-      "fetched_count": 40,
-      "deduped_count": 38,
-      "duplicate_count": 2,
-      "duplicate_rate": 0.05,
-      "remote_count": 0,
-      "remote_share": 0.0,
-      "recency_7d": 9,
-      "recency_14d": 11,
-      "recency_30d_plus": 18,
+      "total_api_count": 264,
+      "fetched_count": 100,
+      "deduped_count": 83,
+      "duplicate_count": 17,
+      "duplicate_rate": 0.17,
+      "remote_count": 3,
+      "remote_share": 0.0361,
+      "recency_7d": 17,
+      "recency_14d": 23,
+      "recency_15_30d": 43,
+      "recency_30d_plus": 0,
       "contract_time_breakdown": {
-        "full_time": 16,
-        "unspecified": 22
+        "full_time": 34,
+        "unspecified": 49
       },
       "contract_type_breakdown": {
-        "unspecified": 34,
-        "permanent": 1,
-        "contract": 3
+        "permanent": 10,
+        "unspecified": 69,
+        "contract": 4
       },
       "top_companies": [
         {
-          "name": "BSR & Co",
+          "name": "Infosys Limited",
+          "count": 13,
+          "share": 0.1566
+        },
+        {
+          "name": "ascendion",
           "count": 3,
-          "share": 0.0789
+          "share": 0.0361
         },
         {
-          "name": "Officeworks",
+          "name": "Google",
+          "count": 3,
+          "share": 0.0361
+        },
+        {
+          "name": "Oracle",
+          "count": 3,
+          "share": 0.0361
+        },
+        {
+          "name": "Zorba Consulting India",
           "count": 2,
-          "share": 0.0526
+          "share": 0.0241
         },
         {
-          "name": "Skylark Drones",
-          "count": 1,
-          "share": 0.0263
+          "name": "Extreme Networks India Private",
+          "count": 2,
+          "share": 0.0241
         },
         {
-          "name": "Karya",
-          "count": 1,
-          "share": 0.0263
+          "name": "Palo Alto Networks",
+          "count": 2,
+          "share": 0.0241
         },
         {
-          "name": "Weekday AI",
-          "count": 1,
-          "share": 0.0263
-        },
-        {
-          "name": "JoVE",
-          "count": 1,
-          "share": 0.0263
-        },
-        {
-          "name": "Gemba Concepts",
-          "count": 1,
-          "share": 0.0263
-        },
-        {
-          "name": "Lexapar",
-          "count": 1,
-          "share": 0.0263
+          "name": "Western Digital",
+          "count": 2,
+          "share": 0.0241
         }
       ],
       "top_locations": [
         {
           "name": "Bangalore, Karnataka",
-          "count": 36,
-          "share": 0.9474
+          "count": 74,
+          "share": 0.8916
+        },
+        {
+          "name": "Richmond Town, Bangalore",
+          "count": 3,
+          "share": 0.0361
         },
         {
           "name": "Cahmrajendrapet, Bangalore",
-          "count": 1,
-          "share": 0.0263
+          "count": 3,
+          "share": 0.0361
         },
         {
-          "name": "Seshadripuram, Bangalore",
+          "name": "Immedihalli, Bangalore",
+          "count": 2,
+          "share": 0.0241
+        },
+        {
+          "name": "Kenchanahalli, Bangalore",
           "count": 1,
-          "share": 0.0263
+          "share": 0.012
         }
       ],
       "top_categories": [
         {
           "name": "IT Jobs",
-          "count": 35,
-          "share": 0.9211
+          "count": 78,
+          "share": 0.9398
         },
         {
           "name": "Engineering Jobs",
-          "count": 2,
-          "share": 0.0526
+          "count": 3,
+          "share": 0.0361
         },
         {
-          "name": "Scientific & QA Jobs",
+          "name": "PR, Advertising & Marketing Jobs",
           "count": 1,
-          "share": 0.0263
+          "share": 0.012
+        },
+        {
+          "name": "Sales Jobs",
+          "count": 1,
+          "share": 0.012
         }
       ],
       "top_skills": [
         {
           "name": "LLM / GenAI",
-          "count": 14,
-          "share": 0.3684
-        },
-        {
-          "name": "RAG",
-          "count": 5,
-          "share": 0.1316
+          "count": 29,
+          "share": 0.3494
         },
         {
           "name": "Python",
-          "count": 4,
-          "share": 0.1053
+          "count": 14,
+          "share": 0.1687
+        },
+        {
+          "name": "RAG",
+          "count": 13,
+          "share": 0.1566
         },
         {
           "name": "LangGraph / LangChain",
-          "count": 2,
-          "share": 0.0526
+          "count": 5,
+          "share": 0.0602
+        },
+        {
+          "name": "MLOps",
+          "count": 5,
+          "share": 0.0602
         },
         {
           "name": "Azure",
+          "count": 4,
+          "share": 0.0482
+        },
+        {
+          "name": "AWS",
+          "count": 3,
+          "share": 0.0361
+        },
+        {
+          "name": "Java",
+          "count": 3,
+          "share": 0.0361
+        },
+        {
+          "name": "SQL",
           "count": 2,
-          "share": 0.0526
+          "share": 0.0241
+        },
+        {
+          "name": "Spark",
+          "count": 2,
+          "share": 0.0241
         },
         {
           "name": "React",
-          "count": 1,
-          "share": 0.0263
+          "count": 2,
+          "share": 0.0241
+        },
+        {
+          "name": "Terraform",
+          "count": 2,
+          "share": 0.0241
         }
       ]
     },
     "confidence": {
-      "score": 0.483,
+      "score": 0.575,
       "level": "medium",
       "factors": {
-        "sample_size": 0.76,
-        "salary_coverage": 0.113,
+        "sample_size": 1.0,
+        "salary_coverage": 0.069,
         "reported_salary_ratio": 1.0,
-        "employer_disclosure_rate": 0.079,
+        "employer_disclosure_rate": 0.048,
         "fetch_health": 1.0
       },
       "warnings": [
-        "Low total salary coverage (8%); compensation bands may skew."
+        "Low total salary coverage (5%); compensation bands may skew."
       ]
     },
     "sample_postings": [
       {
-        "id": "5994718843",
-        "title": "AI Engineer- FDE",
-        "company": "AuxoAI",
-        "location": "Cahmrajendrapet, Bangalore",
-        "salary_min": 2500000.0,
-        "salary_max": 2500000.0,
-        "salary_is_predicted": false,
-        "is_remote": false,
-        "created": "2026-12-08T20:54:34Z",
-        "redirect_url": "https://www.adzuna.in/details/5994718843?utm_medium=api&utm_source=f1c3f6fd"
-      },
-      {
-        "id": "5980718365",
-        "title": "Generative AI Engineer",
-        "company": "TrueBlue",
+        "id": "5997875053",
+        "title": "GenAI Engineer \u00e2\u0080\u0093 Agentic AI (Algorithm, Product & Engineering)",
+        "company": "Recruiting Bond",
         "location": "Bangalore, Karnataka",
-        "salary_min": 1100000.0,
-        "salary_max": 3500000.0,
+        "salary_min": 2000000.0,
+        "salary_max": 5000000.0,
         "salary_is_predicted": false,
         "is_remote": false,
-        "created": "2026-11-27T18:37:55Z",
-        "redirect_url": "https://www.adzuna.in/details/5980718365?utm_medium=api&utm_source=f1c3f6fd"
+        "created": "2026-12-10T18:48:55Z",
+        "redirect_url": "https://www.adzuna.in/details/5997875053?utm_medium=api&utm_source=f1c3f6fd"
       },
       {
-        "id": "5978315231",
-        "title": "AI Engineer",
-        "company": "Gemba Concepts",
+        "id": "5994081820",
+        "title": "AI Engineer \u2013 Agentic AI & RAG",
+        "company": "HyrEzy Talent Solutions",
         "location": "Bangalore, Karnataka",
-        "salary_min": 1500000.0,
-        "salary_max": 2500000.0,
+        "salary_min": 2400000.0,
+        "salary_max": 3800000.0,
         "salary_is_predicted": false,
         "is_remote": false,
-        "created": "2026-11-25T18:37:17Z",
-        "redirect_url": "https://www.adzuna.in/details/5978315231?utm_medium=api&utm_source=f1c3f6fd"
+        "created": "2026-12-08T09:44:05Z",
+        "redirect_url": "https://www.adzuna.in/details/5994081820?utm_medium=api&utm_source=f1c3f6fd"
       },
       {
-        "id": "6000813659",
-        "title": "AI Engineer II",
-        "company": "American Express",
+        "id": "5989905645",
+        "title": "Senior Consultant / Engineering Manager (CXAS, Python, AI Agent Building)",
+        "company": "Arminus",
+        "location": "Richmond Town, Bangalore",
+        "salary_min": 1000000.0,
+        "salary_max": 1500000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-05T00:28:34Z",
+        "redirect_url": "https://www.adzuna.in/details/5989905645?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5972375103",
+        "title": "Data Engineering \u2013 AI (DE AI)",
+        "company": "Zorba Consulting India",
+        "location": "Bangalore, Karnataka",
+        "salary_min": 3000000.0,
+        "salary_max": 5000000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-20T09:35:41Z",
+        "redirect_url": "https://www.adzuna.in/details/5972375103?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "6000607346",
+        "title": "AI Automation Architect",
+        "company": "Infosys Limited",
         "location": "Bangalore, Karnataka",
         "salary_min": null,
         "salary_max": null,
         "salary_is_predicted": false,
         "is_remote": false,
-        "created": "2026-12-12T12:47:28Z",
-        "redirect_url": "https://www.adzuna.in/details/6000813659?utm_medium=api&utm_source=f1c3f6fd"
-      },
-      {
-        "id": "6000805279",
-        "title": "Modernization AI Engineer",
-        "company": "Kyndryl",
-        "location": "Bangalore, Karnataka",
-        "salary_min": null,
-        "salary_max": null,
-        "salary_is_predicted": false,
-        "is_remote": false,
-        "created": "2026-12-12T12:46:17Z",
-        "redirect_url": "https://www.adzuna.in/details/6000805279?utm_medium=api&utm_source=f1c3f6fd"
+        "created": "2026-12-12T09:54:57Z",
+        "redirect_url": "https://www.adzuna.in/details/6000607346?utm_medium=api&utm_source=f1c3f6fd"
       }
     ]
   },
   "brief": {
-    "headline": "AI Engineer hiring in Bengaluru: active demand, with compensation visibility limited",
+    "headline": "AI Engineer hiring in Bengaluru: active demand, with LLM and RAG skills prominent",
     "hiring_outlook": "Competitive",
-    "executive_summary": "The search returned 38 deduplicated listings from 40 fetched postings, with 9 posted in the last 7 days. The available signals point to active hiring, particularly around LLM / GenAI and RAG. Compensation data is sparse: only 3 listings reported salary, so the figures are indicative rather than representative.",
+    "executive_summary": "The Bengaluru search returned 83 deduplicated postings, including 17 posted in the last 7 days. This indicates active demand, particularly for roles mentioning LLM/GenAI, Python, and RAG. The reported salary median is \u20b93,300,000, but compensation coverage is limited: only 4 postings reported salary. The search was not restricted to remote roles.",
     "compensation_insights": [
-      "The reported salary median is \u20b92,300,000; the reported range is \u20b92,000,000\u2013\u20b92,500,000, based on 3 listings.",
-      "Salary was missing from 35 listings. The reported figures do not specify a pay period.",
-      "No salaries were predicted; all 3 salary records were reported."
+      "The reported salary median is \u20b93,300,000, based on 4 salary-reporting postings; the reported range is \u20b91,250,000\u2013\u20b94,000,000.",
+      "The middle 50% of reported salaries falls between \u20b92,637,500 and \u20b93,625,000.",
+      "Salary coverage is low: 4 of 83 deduplicated postings reported compensation, while 79 did not. Treat the benchmark cautiously."
     ],
     "demand_and_hiring_signals": [
-      "There were 38 deduplicated listings after 2 duplicates were removed from 40 fetched postings.",
-      "The feed records 9 postings in the last 7 days and 11 in the 14-day recency measure.",
-      "Of the 38 listings, 16 were marked full-time and 22 had unspecified time arrangements. Contract type was unspecified for 34 listings; 1 was permanent and 3 were contract.",
-      "The search was not restricted to remote roles. No remote listings were present in the returned sample."
+      "The search found 83 deduplicated postings from 100 fetched listings; 17 were duplicates. The API reported 264 total results.",
+      "Posting recency shows 17 listings from the last 7 days, 23 from the last 14 days, 43 aged 15\u201330 days, and 0 older than 30 days.",
+      "Infosys Limited had the largest employer share, with 13 listings (15.66%); ascendion, Google, and Oracle had 3 each.",
+      "The search returned 3 remote listings. The query did not restrict results to remote roles."
     ],
     "skill_and_employer_landscape": [
-      "LLM / GenAI was the most frequently tagged skill, appearing in 14 listings; RAG appeared in 5 and Python in 4.",
-      "LangGraph / LangChain and Azure each appeared in 2 listings; React appeared in 1.",
-      "BSR & Co had 3 listings and Officeworks had 2. Skylark Drones, Karya, Weekday AI, JoVE, Gemba Concepts, and Lexapar each had 1.",
-      "36 of the 38 listings were located in Bangalore, Karnataka; the remaining listings were in two other Bangalore-area locations."
+      "Most frequently listed skills were LLM / GenAI (29 postings), Python (14), and RAG (13), followed by LangGraph / LangChain and MLOps (5 each).",
+      "Other listed skills included Azure (4), AWS and Java (3 each), and SQL, Spark, React, and Terraform (2 each).",
+      "Infosys Limited led employer listings with 13; ascendion, Google, and Oracle each had 3. These figures describe listings in this search, not overall employer hiring totals.",
+      "Bangalore, Karnataka accounted for 74 listings; the other leading location labels were Richmond Town, Bangalore and Cahmrajendrapet, Bangalore, with 3 each."
     ],
     "caveats_and_confidence": [
-      "Overall confidence is rated medium, with a confidence score of 0.483.",
-      "Salary coverage is low: 3 of 38 listings reported salary. As the analytics warning notes, compensation bands may skew.",
-      "The API count was 1,441, but the analysis is based on 40 fetched postings and 38 deduplicated listings.",
-      "No broadened-search retries were recorded (retry count: 0)."
+      "Overall confidence is medium (score 0.575). The analytics flags low salary coverage (5%), so compensation bands may be skewed.",
+      "Only 4 postings reported salary, and none of the salary observations were predicted. The salary benchmark remains a small-sample indicator.",
+      "No broadened-search retry was needed; the effective location remained Bengaluru.",
+      "Seniority and employment type were unspecified in the query. The listing data also contains 49 postings with unspecified full-time status and 69 with unspecified contract type."
     ],
     "recommended_actions": [
-      "Prioritize candidates with LLM / GenAI and RAG experience, while treating the observed skill counts as signals from this listing sample rather than a complete market inventory.",
-      "Use \u20b92,300,000 as a limited-sample reported median, not as a definitive market benchmark; validate compensation directly with employers.",
-      "Review role-specific requirements and work arrangements in each posting, since seniority and employment type were unspecified in the search and many listings did not disclose contract details."
+      "Prioritize candidates with practical LLM/GenAI, Python, and RAG experience, and assess LangGraph/LangChain and MLOps where relevant to the role.",
+      "Use \u20b93,300,000 as a cautious reported-salary reference rather than a definitive market band; validate compensation against additional role-matched data.",
+      "Move quickly on qualified candidates: 17 postings appeared in the last 7 days, and 43 were posted 15\u201330 days ago.",
+      "Clarify seniority, employment type, and location or remote-work requirements in the role brief to improve candidate and compensation comparisons."
     ]
   },
   "fetch_errors": []

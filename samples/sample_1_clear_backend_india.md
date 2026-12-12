@@ -1,67 +1,68 @@
-# Senior Backend Engineer hiring in India: competitive market with limited salary disclosure
+# Senior Backend Engineer hiring is active across India, with compensation data available for only a small share of listings
 
-> **Data Mode:** `live-adzuna` | **Country:** `IN` | **Location Filter:** `Country-wide` | **Hiring Outlook:** `Competitive` | **Confidence:** `MEDIUM (0.59/1.00)`
+> **Data Mode:** `live-adzuna` | **Country:** `IN` | **Location Filter:** `IN (Country-wide)` | **Hiring Outlook:** `Competitive` | **Confidence:** `MEDIUM (0.62/1.00)`
 
 ## Executive Summary
-The search returned 115 total API listings, with 40 fetched and deduplicated listings. Hiring activity is recent, with 10 postings in the last 7 days. The sample spans multiple Indian locations, led by Bangalore. Salary data is available for only 10 of the 40 fetched listings, so compensation insights should be treated cautiously.
+The country-wide search returned 97 deduplicated listings, with 22 postings from the past 7 days. Hiring activity is concentrated in Bangalore, while listings also appear across other Indian locations. Reported compensation centers on ₹2,300,000, but low salary coverage limits confidence in that benchmark.
 
 ## Market KPIs (Deterministic)
 | Metric | Value |
 | --- | --- |
 | Total Market Listings (Adzuna) | 115 |
-| Fetched Postings | 40 |
-| Deduplicated Postings Analyzed | 40 |
-| Remote Share | 12.5% (5/40) |
-| Salary Coverage (Incl. Estimates) | 25.0% (10/40) |
-| Employer Pay Disclosure Rate | 25.0% (10/40) |
-| Reported vs. Predicted Salaries | 10 reported / 0 predicted |
-| Median Midpoint Salary | ₹2,275,000 |
-| Reported-Only Median Salary | ₹2,275,000 |
-| P25 – P75 Range (IQR) | ₹1,643,750 – ₹2,825,000 (₹1,181,250) |
-| P10 / P90 | ₹654,000 / ₹4,115,000 |
+| Fetched Postings | 100 |
+| Deduplicated Postings Analyzed | 97 |
+| Remote Share | 9.3% (9/97) |
+| Freshness (<=7d / 8-14d / 15-30d / >30d) | 22 / 22 / 52 / 1 |
+| Salary Coverage (Valid Role-Matched) | 13.4% (13/97) |
+| Employer Pay Disclosure Rate | 13.4% (13/97) |
+| Reported vs. Predicted Salaries | 13 reported / 0 predicted |
+| Median Midpoint Salary | ₹2,300,000 |
+| Reported-Only Median Salary | ₹2,300,000 |
+| P25 – P75 Range (IQR) | ₹1,450,000 – ₹3,250,000 (₹1,800,000) |
+| P10 / P90 | ₹620,000 / ₹4,220,000 |
 
 ## Compensation Insights
-- Among the 10 listings with reported salaries, the median is ₹2,275,000 and the mean is ₹2,281,500.
-- The reported salary range is ₹240,000–₹4,250,000; the interquartile range is ₹1,181,250.
-- Salary coverage is 25%: 10 listings reported salary and 30 did not.
+- The reported salary median is ₹2,300,000, based on 13 postings with reported salaries; none of the salary records are predicted.
+- The interquartile range is ₹1,450,000–₹3,250,000. Treat this distribution cautiously: salary coverage is 13%, and one senior/lead salary figure is flagged as suspiciously low.
+- Compensation benchmarks are not available for 84 listings without salary data.
 
 ## Demand & Hiring Signals
-- The search found 115 total API listings; 40 were fetched, with 0 duplicates.
-- There were 10 postings in the last 7 days and 11 in the last 14 days.
-- Of the fetched listings, 31 were classified as full-time and 9 had unspecified contract time.
+- There are 97 deduplicated listings; 22 are dated within the past 7 days and 52 are dated 15–30 days ago.
+- Bangalore, Karnataka accounts for 35 listings, followed by India-wide listings at 31 and Hyderabad, Telangana at 7.
+- The search was country-wide in India and was not restricted to remote roles. The dataset includes 9 remote listings, a 9.28% share.
+- One listing is recorded as older than 30 days, despite the 30-day search window.
 
 ## Skill & Employer Landscape
-- Java was the most frequently listed skill (10 listings), followed by Python (7), then Go and Kubernetes (3 each).
-- Bangalore, Karnataka was the leading listed location (14), followed by India (11) and Hyderabad, Telangana (3). The search specified India but no city.
-- The employer landscape is dispersed: each of the eight named top companies accounts for 1 listing.
+- Java is the most frequently listed skill, appearing in 21 postings, followed by Python in 11 and AWS in 6.
+- Go, PostgreSQL, Kubernetes, LLM / GenAI, and Azure each appear in 4 postings.
+- CGI leads the listed employers with 3 postings. Ramp, Databricks, Updraft, and Alcon Research each have 2.
 
 ### Top Extracted Skills
 | Skill | Mentions | Share |
 | --- | ---: | ---: |
-| Java | 10 | 25.0% |
-| Python | 7 | 17.5% |
-| Go | 3 | 7.5% |
-| Kubernetes | 3 | 7.5% |
-| AWS | 2 | 5.0% |
-| FastAPI | 2 | 5.0% |
-| PostgreSQL | 1 | 2.5% |
-| Docker | 1 | 2.5% |
+| Java | 21 | 21.6% |
+| Python | 11 | 11.3% |
+| AWS | 6 | 6.2% |
+| Go | 4 | 4.1% |
+| PostgreSQL | 4 | 4.1% |
+| Kubernetes | 4 | 4.1% |
+| LLM / GenAI | 4 | 4.1% |
+| Azure | 4 | 4.1% |
 
 ## Caveats & Data Confidence
-- Overall confidence is medium (score 0.589).
-- The analytics warn that total salary coverage is low (25%), so compensation bands may skew.
-- No salary estimates were predicted; all 10 salary figures included in the analytics were reported.
-- No broadened-search retries were made (retry count 0).
-- Remote-only was not specified as a search restriction; 5 listings were marked remote.
+- Overall confidence is medium, with a score of 0.619.
+- Salary coverage is low: 13% of listings have salary data, so reported compensation may not represent the full market.
+- One senior/lead salary figure is flagged as suspiciously low—below INR 500,000—and may reflect a monthly rate, junior level, or unit mismatch.
+- No broadened-search retry occurred; the effective search location is India country-wide.
 
 ## Recommended Actions
-- Use the reported median and range as directional benchmarks, and validate compensation directly because 30 of 40 fetched listings lack salary data.
-- Prioritize outreach around Java and Python experience, the most frequently listed skills in this sample.
-- For a more location-specific view, rerun the search with a target city; the current search covers India without a city filter.
+- Use the ₹2,300,000 median as a directional reference rather than a definitive compensation target, and validate salary expectations directly with candidates and employers.
+- Prioritize sourcing in Bangalore while keeping national coverage, including India-wide, Hyderabad, Chennai, Pune, and Noida listings.
+- Screen for Java and Python experience, and assess AWS, Go, PostgreSQL, Kubernetes, LLM / GenAI, or Azure expertise against the role’s requirements.
 
 ## Sample Cited Postings
 - **[Senior Backend Engineer](https://www.adzuna.in/details/5997996421?utm_medium=api&utm_source=f1c3f6fd)** — Scripbox (Richmond Town, Bangalore) | Salary: ₹1,100,000–₹1,800,000
 - **[Senior Backend Engineer](https://www.adzuna.in/details/5997996279?utm_medium=api&utm_source=f1c3f6fd)** — Kathreftis AI Pvt. Ltd. (Noida, Ghaziabad) | Salary: ₹1,800,000–₹2,800,000
 - **[Senior Backend Engineer](https://www.adzuna.in/details/5997996278?utm_medium=api&utm_source=f1c3f6fd)** — Talent Potential Consulting (New Delhi, Delhi) | Salary: ₹1,800,000–₹2,800,000
-- **[Senior Backend Engineer](https://www.adzuna.in/details/5984679574?utm_medium=api&utm_source=f1c3f6fd)** — Stantech AI (India) | Salary: ₹2,400,000–₹3,600,000
-- **[Senior Backend Engineer - Java](https://www.adzuna.in/details/5984679636?utm_medium=api&utm_source=f1c3f6fd)** — Cheerio AI (Bangalore, Karnataka) | Salary: ₹3,200,000–₹5,000,000
+- **[Senior Founding Engineer (Backend)](https://www.adzuna.in/details/5994593818?utm_medium=api&utm_source=f1c3f6fd)** — LeadFlow AI (India) | Salary: ₹3,000,000–₹6,000,000
+- **[Senior Full Stack Engineer (Backend Heavy) | Digital Media Company](https://www.adzuna.in/details/5987232945?utm_medium=api&utm_source=f1c3f6fd)** — Katapult (Bangalore, Karnataka) | Salary: ₹2,500,000–₹4,000,000

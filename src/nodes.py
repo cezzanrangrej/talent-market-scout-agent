@@ -6,27 +6,49 @@ import json
 import os
 import re
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable, Optional, TypeVar
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import Runnable, RunnableConfig, RunnableLambda
 from langchain_openai import ChatOpenAI
+from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
+from openai import (
+    AuthenticationError,
+    BadRequestError,
+    NotFoundError,
+    PermissionDeniedError,
+)
+from pydantic import BaseModel
 
-from src.analytics import MIN_SALARY_SAMPLE_FOR_MEDIAN, run_market_analytics
+from src.analytics import (
+    MIN_SALARY_SAMPLE_FOR_MEDIAN,
+    normalize_currency_code,
+    run_market_analytics,
+)
 from src.state import (
     AgentState,
+    ConfidenceAssessment,
     MarketAnalytics,
     MarketBrief,
     ParsedQuery,
+    SalaryStats,
     SearchPlan,
     SearchQuerySpec,
+    UserPreferences,
+    VolumeMetrics,
 )
 from src.tools import (
     COUNTRY_ALIASES,
+    COUNTRY_CURRENCY,
+    AdzunaConfigError,
     dedupe_jobs,
     fetch_adzuna_jobs,
     normalize_country_code,
+    search_adzuna_jobs,
 )
+
+_DEFAULT_FETCH_ADZUNA_JOBS = fetch_adzuna_jobs
 
 GENERIC_ROLE_WORDS = {
     "job",
@@ -50,14 +72,23 @@ GENERIC_ROLE_WORDS = {
 
 BROAD_SINGLE_WORD_ROLES = {
     "engineer",
+    "engineers",
     "developer",
+    "developers",
     "manager",
+    "managers",
     "analyst",
+    "analysts",
     "designer",
+    "designers",
     "architect",
+    "architects",
     "specialist",
+    "specialists",
     "consultant",
+    "consultants",
     "lead",
+    "leads",
 }
 
 ROLE_STOPWORDS = {
@@ -75,6 +106,11 @@ ROLE_STOPWORDS = {
     "or",
     "me",
     "find",
+    "hire",
+    "recruit",
+    "recruiting",
+    "looking",
+    "benchmark",
     "scout",
     "check",
     "show",
@@ -130,10 +166,155 @@ US_STATE_NAMES = {
     "FL": "Florida",
 }
 
+_DOMAIN_HIRING_WORDS = (
+    GENERIC_ROLE_WORDS
+    | BROAD_SINGLE_WORD_ROLES
+    | {
+        "hire",
+        "recruit",
+        "recruiter",
+        "recruiting",
+        "recruitment",
+        "talent",
+        "benchmark",
+        "compensation",
+        "pay",
+        "remote",
+        "freelance",
+        "contract",
+        "contractor",
+        "intern",
+        "internship",
+        "software",
+        "backend",
+        "frontend",
+        "fullstack",
+        "ml",
+        "ai",
+        "data",
+        "devops",
+        "cloud",
+        "platform",
+        "sre",
+        "qa",
+        "security",
+        "cybersecurity",
+        "product",
+        "ux",
+        "ui",
+        "mobile",
+        "ios",
+        "android",
+        "embedded",
+        "firmware",
+        "systems",
+        "compiler",
+        "researcher",
+        "scientist",
+        "writer",
+        "support",
+        "operations",
+        "ops",
+        "finance",
+        "marketing",
+        "sales",
+        "hr",
+        "director",
+        "vp",
+        "coordinator",
+        "administrator",
+        "executive",
+        "officer",
+        "python",
+        "java",
+        "rust",
+        "golang",
+        "typescript",
+        "react",
+        "kubernetes",
+        "aws",
+        "sql",
+        "pytorch",
+        "llm",
+        "genai",
+        "sap",
+        "salesforce",
+    }
+)
+
+_ROLE_SUFFIX_RE = re.compile(
+    r"\b[a-z]+(?:engineer|developer|scientist|analyst|architect|designer|manager|specialist|"
+    r"consultant|recruiter|director|writer|technician|nurse|accountant|attorney|lawyer)s?\b",
+    re.IGNORECASE,
+)
+
+_OFF_TOPIC_PATTERNS = (
+    re.compile(
+        r"^(?:hi|hello|hey|yo|sup|howdy|good\s+(?:morning|afternoon|evening)|thanks|thank\s+you|bye|goodbye)[!.\s]*$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:how\s+are\s+(?:you|u|things)|how(?:'s|\s+is)\s+it\s+going|who\s+(?:are|made|built|created)\s+(?:you|this)|"
+        r"(?:tell|talk)\s+me\s+(?:more\s+)?about\s+(?:you|yourself|your)|what\s+(?:can|do)\s+you\s+do|"
+        r"what(?:'s|\s+is)\s+your\s+name)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^(?:ok|okay|cool|nice|great|sure|no|nope|none|nothing|never\s*mind|nvm|idk|i\s+don'?t\s+know|"
+        r"whatever|lol|haha|test|testing|help|help\s+me)[!.\s?]*$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:weather|forecast|temperature|joke|poem|story|recipe|cricket|football|movie|song|lyrics|translate)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^(?:how|who|what|why|when|where|can|could|would|do|did|are|is|tell)\b.*\?$",
+        re.IGNORECASE,
+    ),
+)
+
+
+DEFAULT_LLM_MODEL = "gpt-4o-mini"
+DEFAULT_FALLBACK_LLM_MODEL = "gpt-4o"
+_DISABLED_FALLBACK_VALUES = {"none", "off", "false", "disabled", "0"}
+_NON_RETRYABLE_LLM_ERRORS = (
+    AuthenticationError,
+    PermissionDeniedError,
+    NotFoundError,
+    BadRequestError,
+)
+_LLM_RETRY_EXPONENTIAL_JITTER = {"multiplier": 0.2, "max": 2.0, "jitter": 0.2}
+_T = TypeVar("_T")
+
 
 def _is_placeholder(value: str) -> bool:
     lowered = value.strip().lower()
     return not lowered or lowered.startswith("your_") or "placeholder" in lowered
+
+
+def _model_label(llm: Any) -> str:
+    return str(getattr(llm, "model_name", None) or getattr(llm, "model", None) or "llm")
+
+
+def _is_retryable_llm_error(exc: BaseException) -> bool:
+    """Retry malformed outputs and transient failures; fail fast on auth/model errors."""
+    return not isinstance(exc, _NON_RETRYABLE_LLM_ERRORS)
+
+
+def _resolve_fallback_model_name(primary_model: str) -> str | None:
+    """Pick a distinct fallback OpenAI model name unless explicitly disabled."""
+    raw_fallback = os.getenv("OPENAI_FALLBACK_MODEL") or os.getenv("LLM_FALLBACK_MODEL") or ""
+    cleaned = raw_fallback.strip()
+    if cleaned.lower() in _DISABLED_FALLBACK_VALUES:
+        return None
+    if cleaned and not _is_placeholder(cleaned):
+        candidate = cleaned
+    else:
+        candidate = DEFAULT_FALLBACK_LLM_MODEL if primary_model == DEFAULT_LLM_MODEL else DEFAULT_LLM_MODEL
+    if candidate == primary_model:
+        return None
+    return candidate
 
 
 def _get_llm(mock_mode: bool = False) -> ChatOpenAI | None:
@@ -146,9 +327,86 @@ def _get_llm(mock_mode: bool = False) -> ChatOpenAI | None:
     model = (
         os.getenv("OPENAI_MODEL")
         or os.getenv("LLM_MODEL")
-        or "gpt-4o-mini"
+        or DEFAULT_LLM_MODEL
     ).strip()
     return ChatOpenAI(model=model, max_retries=2)
+
+
+def _get_fallback_llm(primary_llm: Any, mock_mode: bool = False) -> ChatOpenAI | None:
+    """Return secondary ChatOpenAI fallback client when configured and distinct from primary."""
+    if mock_mode or primary_llm is None or not isinstance(primary_llm, ChatOpenAI):
+        return None
+    api_key = (os.getenv("OPENAI_FALLBACK_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip()
+    if _is_placeholder(api_key):
+        return None
+    fallback_model = _resolve_fallback_model_name(_model_label(primary_llm))
+    if not fallback_model:
+        return None
+
+    kwargs: dict[str, Any] = {"model": fallback_model, "max_retries": 2}
+    explicit_key = os.getenv("OPENAI_FALLBACK_API_KEY", "").strip()
+    if explicit_key and not _is_placeholder(explicit_key):
+        kwargs["api_key"] = explicit_key
+    explicit_base_url = os.getenv("OPENAI_FALLBACK_BASE_URL", "").strip()
+    if explicit_base_url and not _is_placeholder(explicit_base_url):
+        kwargs["base_url"] = explicit_base_url
+    return ChatOpenAI(**kwargs)
+
+
+def _build_structured_runnable(
+    llm: Any,
+    schema: type[BaseModel],
+    validator: Callable[[Any], None] | None = None,
+) -> Runnable[Any, Any]:
+    """Wrap structured output with strict Pydantic coercion and optional semantic validation."""
+
+    def _coerce_and_validate(out: Any) -> BaseModel:
+        if isinstance(out, schema):
+            parsed_obj = out
+        elif isinstance(out, dict):
+            valid_keys = set(schema.model_fields)
+            if not out or not valid_keys.intersection(out) or (set(out) - valid_keys):
+                raise ValueError(
+                    f"Model returned invalid {schema.__name__} dict keys: {sorted(out.keys())}."
+                )
+            parsed_obj = schema.model_validate(out)
+        else:
+            raise ValueError(
+                f"Model returned invalid {schema.__name__} output ({type(out).__name__})."
+            )
+        if validator is not None:
+            validator(parsed_obj)
+        return parsed_obj
+
+    return llm.with_structured_output(schema) | RunnableLambda(_coerce_and_validate)
+
+
+def _invoke_with_retries_and_fallback(
+    *,
+    primary_llm: Any,
+    fallback_llm: Any | None,
+    build_runnable: Callable[[Any], Runnable[Any, _T]],
+    messages: list[Any],
+    tag_suffix: str = "",
+    stop_after_attempt: int = 2,
+) -> tuple[_T, str]:
+    """Invoke a model runnable with retries on malformed output and an optional fallback model."""
+    suffix = f", {tag_suffix}" if tag_suffix else ""
+    primary_tag = f"llm({_model_label(primary_llm)}{suffix})"
+
+    def _with_resilience(candidate_llm: Any, source_tag: str) -> Runnable[Any, tuple[_T, str]]:
+        retried = build_runnable(candidate_llm).with_retry(
+            retry_if_exception_type=_is_retryable_llm_error,
+            exponential_jitter_params=_LLM_RETRY_EXPONENTIAL_JITTER,
+            stop_after_attempt=stop_after_attempt,
+        )
+        return retried | RunnableLambda(lambda out, tag=source_tag: (out, tag))
+
+    chain = _with_resilience(primary_llm, primary_tag)
+    if fallback_llm is not None:
+        fallback_tag = f"fallback-llm({_model_label(fallback_llm)}{suffix})"
+        chain = chain.with_fallbacks([_with_resilience(fallback_llm, fallback_tag)])
+    return chain.invoke(messages)
 
 
 def _infer_country_from_text(text: str, default_country: str = "us") -> str:
@@ -169,12 +427,144 @@ def _infer_country_from_text(text: str, default_country: str = "us") -> str:
     return normalize_country_code(default_country, default="us")
 
 
+USER_PREFS_NAMESPACE_PREFIX = "users"
+USER_PREFS_KEY = "preferences"
+
+_CURRENCY_TOKEN_PATTERN = (
+    r"(?:usd|inr|gbp|eur|cad|aud|sgd|chf|nzd|brl|mxn|pln|zar|"
+    r"us\s+dollars?|dollars?|rupees?|euros?|pounds?|sterling)"
+)
+_CURRENCY_CUE_PATTERNS = (
+    re.compile(
+        rf"(?:,?\s*(?:and\s+)?(?:please\s+)?)?(?:(?:show|display|report|convert|give)(?:\s+all)?(?:\s+salaries|\s+pay|\s+compensation)?\s+)?"
+        rf"(?:in|using|to)\s+({_CURRENCY_TOKEN_PATTERN})\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        rf"(?:,?\s*(?:and\s+)?(?:i\s+)?)?(?:(?:always|please)\s+)?"
+        rf"(?:remember(?:\s+(?:that|to))?(?:\s+i)?(?:\s+prefer|\s+use|\s+want)?\s+|"
+        rf"prefer(?:red)?(?:\s+currency)?(?:\s+is|\s+as|\s+to)?\s+|"
+        rf"set(?:\s+my)?(?:\s+default|\s+preferred)?\s+currency(?:\s+to|\s+as)?\s+|"
+        rf"currency(?:\s*(?:to|as|is|:|=))?\s+)({_CURRENCY_TOKEN_PATTERN})\b",
+        re.IGNORECASE,
+    ),
+    re.compile(rf"\(\s*({_CURRENCY_TOKEN_PATTERN})\s*\)", re.IGNORECASE),
+)
+_PREF_MEMORY_VERB_RE = re.compile(
+    r"\b(?:remember|prefer|preferred|always|default|set(?:\s+my)?\s+currency)\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_user_id(config: RunnableConfig | None) -> str:
+    cfg = (config or {}).get("configurable") or {}
+    raw = str(cfg.get("user_id") or "default").strip()
+    return raw or "default"
+
+
+def get_user_preferences(store: BaseStore | None, user_id: str) -> UserPreferences:
+    """Load persisted UserPreferences from LangGraph Store for a user namespace."""
+    if store is None:
+        return UserPreferences()
+    item = store.get((USER_PREFS_NAMESPACE_PREFIX, user_id or "default"), USER_PREFS_KEY)
+    if item is None or not isinstance(item.value, dict):
+        return UserPreferences()
+    try:
+        return UserPreferences.model_validate(item.value)
+    except Exception:
+        return UserPreferences()
+
+
+def save_user_preferences(
+    store: BaseStore | None,
+    user_id: str,
+    prefs: UserPreferences,
+) -> None:
+    """Persist UserPreferences into LangGraph Store for cross-run recall."""
+    if store is None:
+        return
+    store.put(
+        (USER_PREFS_NAMESPACE_PREFIX, user_id or "default"),
+        USER_PREFS_KEY,
+        prefs.model_dump(),
+    )
+
+
+def _extract_and_strip_currency_cue(text: str) -> tuple[str | None, bool, str]:
+    """Detect explicit currency preferences in user text and strip them from role/location text."""
+    cleaned = re.sub(r"\s+", " ", text or "").strip()
+    if not cleaned:
+        return None, False, ""
+
+    matched_currency: str | None = None
+    stripped = cleaned
+    for pattern in _CURRENCY_CUE_PATTERNS:
+        m = pattern.search(stripped)
+        if m:
+            candidate = normalize_currency_code(m.group(1))
+            if candidate:
+                matched_currency = candidate
+                stripped = (stripped[: m.start()] + " " + stripped[m.end() :]).strip(" ,.;:-")
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    remember_flag = bool(matched_currency and (_PREF_MEMORY_VERB_RE.search(cleaned) or True))
+    return matched_currency, remember_flag, stripped
+
+
+def _has_hiring_intent(text: str) -> bool:
+    """Return True if text contains recognizable job-title, skill, or hiring-market terms."""
+    tokens = {tok.lower() for tok in re.findall(r"[a-zA-Z0-9+#-]+", text)}
+    if tokens & _DOMAIN_HIRING_WORDS:
+        return True
+    return bool(_ROLE_SUFFIX_RE.search(text))
+
+
+def _detect_off_topic_reason(text: str) -> str | None:
+    """Detect conversational, greeting, or non-hiring queries before calling search tools."""
+    cleaned = re.sub(r"\s+", " ", text or "").strip()
+    if not cleaned or not re.search(r"[a-zA-Z0-9]", cleaned):
+        return "No job role or hiring query was provided."
+    if _has_hiring_intent(cleaned):
+        return None
+    for pattern in _OFF_TOPIC_PATTERNS:
+        if pattern.search(cleaned):
+            return (
+                f"'{cleaned[:80]}' looks like general conversation rather than a job-market or hiring query."
+            )
+    return None
+
+
 def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuery:
     """Deterministic fallback parser when running without an LLM key or in mock mode."""
-    cleaned = re.sub(r"\s+", " ", text).strip()
+    requested_currency, remember_pref, stripped_for_role = _extract_and_strip_currency_cue(text)
+    cleaned = re.sub(r"\s+", " ", stripped_for_role or text).strip()
     lowered = cleaned.lower()
 
     country = _infer_country_from_text(cleaned, default_country=default_country)
+    default_results = int(os.getenv("SCOUT_MAX_RESULTS_PER_QUERY", "50") or "50")
+    if requested_currency and not _has_hiring_intent(cleaned):
+        return ParsedQuery(
+            role="",
+            country=country,
+            max_days_old=30,
+            results_per_query=max(5, min(50, default_results)),
+            is_job_query=False,
+            off_topic_reason=f"Saved preference: display currency set to {requested_currency}.",
+            requested_currency=requested_currency,
+            remember_preference=True,
+        )
+
+    off_topic_reason = _detect_off_topic_reason(cleaned)
+    if off_topic_reason is not None:
+        return ParsedQuery(
+            role="",
+            country=country,
+            max_days_old=30,
+            results_per_query=max(5, min(50, default_results)),
+            is_job_query=False,
+            off_topic_reason=off_topic_reason,
+            requested_currency=requested_currency,
+            remember_preference=remember_pref,
+        )
     remote_only = bool(re.search(r"\bremote\b|\bwfh\b", lowered))
 
     seniority: Any = "unspecified"
@@ -214,7 +604,8 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
 
     # Strip boilerplate command phrases from role_part
     role_part = re.sub(
-        r"^(?:please\s+)?(?:scout|research|find|search|analyze|check|look up|get|show)\s+(?:the\s+)?(?:market\s+for\s+|for\s+)?",
+        r"^(?:please\s+)?(?:(?:i(?:'m|\s+am)?|we(?:'re|\s+are)?)\s+)?(?:looking\s+to\s+|want\s+to\s+|need\s+to\s+)?"
+        r"(?:hire|recruit|scout|research|find|search|analyze|benchmark|check|look up|get|show)\s+(?:the\s+)?(?:market\s+for\s+|for\s+)?",
         "",
         role_part,
         flags=re.IGNORECASE,
@@ -241,7 +632,6 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
             f"Role '{role_part}' is too broad without a specialization (e.g., Backend, ML, Data, Product)."
         )
 
-    default_results = int(os.getenv("SCOUT_MAX_RESULTS_PER_QUERY", "50") or "50")
     return ParsedQuery(
         role=role_part,
         keywords=keywords,
@@ -253,10 +643,16 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
         max_days_old=30,
         results_per_query=max(5, min(50, default_results)),
         ambiguity_reasons=ambiguities,
+        is_job_query=True,
+        off_topic_reason=None,
+        requested_currency=requested_currency,
+        remember_preference=remember_pref,
     )
 
 
 def _needs_clarification(parsed: ParsedQuery, attempts: int) -> bool:
+    if not parsed.is_job_query:
+        return False
     if attempts >= 1:
         return False
     role_clean = parsed.role.strip()
@@ -283,13 +679,26 @@ def _needs_clarification(parsed: ParsedQuery, attempts: int) -> bool:
     return False
 
 
-def intake_node(state: AgentState) -> dict[str, Any]:
-    """Parse raw user query (+ any clarification) into ParsedQuery and detect ambiguities."""
+def intake_node(
+    state: AgentState,
+    config: Optional[RunnableConfig] = None,
+    *,
+    store: Optional[BaseStore] = None,
+) -> dict[str, Any]:
+    """Parse raw user query (+ any clarification) into ParsedQuery, load/save Store prefs."""
     raw_query = (state.get("raw_query") or "").strip()
     user_clarification = (state.get("user_clarification") or "").strip()
     attempts = int(state.get("clarification_attempts") or 0)
     mock_mode = bool(state.get("mock_mode", False))
-    default_country = normalize_country_code(os.getenv("ADZUNA_DEFAULT_COUNTRY", "us"))
+    user_id = _extract_user_id(config)
+
+    stored_prefs = get_user_preferences(store, user_id)
+    if store is None and isinstance(state.get("user_preferences"), dict):
+        stored_prefs = UserPreferences.model_validate(state["user_preferences"])
+
+    default_country = stored_prefs.preferred_country or normalize_country_code(
+        os.getenv("ADZUNA_DEFAULT_COUNTRY", "us")
+    )
 
     combined_query = raw_query
     if user_clarification:
@@ -298,27 +707,36 @@ def intake_node(state: AgentState) -> dict[str, Any]:
     intake_source = "heuristic"
     llm = _get_llm(mock_mode=mock_mode)
     if llm is not None:
-        structured_llm = llm.with_structured_output(ParsedQuery).with_retry(stop_after_attempt=2)
+        fallback_llm = _get_fallback_llm(llm, mock_mode=mock_mode)
         system_prompt = (
             "You are a talent market research intake parser. Extract structured job search parameters "
             "from the user's request.\n"
-            "- Set `role` to the target job title/discipline (leave empty string if missing or purely generic like 'jobs').\n"
+            "- Set `is_job_query` to False and fill `off_topic_reason` when the latest message/request is greeting, "
+            "small talk, personal questions (e.g., 'how are you?', 'tell me about you?'), general Q&A, coding help, "
+            "preference-only commands ('set currency to USD'), or unrelated to job-market benchmarking. "
+            "Set `is_job_query` to True for any hiring, job title, salary, skill, or talent market query—even if vague like 'jobs' or 'Engineer'.\n"
+            "- Set `role` to the target job title/discipline (leave empty string if missing, off-topic, or purely generic like 'jobs').\n"
             "- Set `country` to a 2-letter Adzuna code (us, gb, ca, au, de, fr, in, nl, sg, etc.), defaulting to "
             f"'{default_country}' unless a city/country clearly indicates another country.\n"
+            "- Set `requested_currency` to a 3-letter ISO currency code (e.g. 'USD', 'INR', 'GBP', 'EUR') ONLY if the user "
+            "explicitly mentions or prefers a display currency; otherwise null.\n"
+            "- Set `remember_preference` to True if the user states a currency or persistent preference.\n"
             "- Set `results_per_query` to 50 to collect a representative sample.\n"
-            "- Add items to `ambiguity_reasons` when the request lacks a clear target role/title OR uses an overly "
-            "broad single-word title without specialization (e.g., 'Engineer', 'Manager', 'Analyst'). "
+            "- Add items to `ambiguity_reasons` when `is_job_query` is True and the request lacks a clear target "
+            "role/title OR uses an overly broad single-word title without specialization (e.g., 'Engineer', 'Developers', 'Manager', 'Analyst'). "
             "Do NOT flag missing city as ambiguous if a country is implied."
         )
         try:
-            parsed: ParsedQuery = structured_llm.invoke(
-                [
+            parsed, intake_source = _invoke_with_retries_and_fallback(
+                primary_llm=llm,
+                fallback_llm=fallback_llm,
+                build_runnable=lambda candidate: _build_structured_runnable(candidate, ParsedQuery),
+                messages=[
                     SystemMessage(content=system_prompt),
                     HumanMessage(content=combined_query),
-                ]
+                ],
             )
             parsed.country = normalize_country_code(parsed.country, default=default_country)
-            intake_source = f"llm({llm.model_name})"
         except Exception as exc:
             intake_source = f"fallback({type(exc).__name__}: {str(exc)[:80]})"
             heuristic_input = user_clarification or combined_query
@@ -326,37 +744,187 @@ def intake_node(state: AgentState) -> dict[str, Any]:
     else:
         if user_clarification:
             clar_parsed = _heuristic_parse_query(user_clarification, default_country=default_country)
-            if clar_parsed.role:
+            if not clar_parsed.is_job_query:
+                parsed = clar_parsed
+            elif clar_parsed.role:
                 base_parsed = _heuristic_parse_query(raw_query, default_country=default_country)
                 if not clar_parsed.location and base_parsed.location:
                     clar_parsed.location = base_parsed.location
                     clar_parsed.country = base_parsed.country
+                if not clar_parsed.requested_currency and base_parsed.requested_currency:
+                    clar_parsed.requested_currency = base_parsed.requested_currency
+                    clar_parsed.remember_preference = base_parsed.remember_preference
                 parsed = clar_parsed
             else:
                 parsed = _heuristic_parse_query(raw_query, default_country=default_country)
         else:
             parsed = _heuristic_parse_query(combined_query, default_country=default_country)
 
-    # If clarification already occurred and role is still empty, fall back to combined text cleanly.
-    if attempts >= 1 and not parsed.role.strip():
-        fallback = user_clarification or raw_query or "Software Engineer"
-        parsed.role = fallback[:80].strip()
-        parsed.ambiguity_reasons = []
+    # Deterministic currency preference & domain-guard backstop
+    latest_text = user_clarification if user_clarification else raw_query
+    cue_currency, cue_remember, stripped_latest = _extract_and_strip_currency_cue(latest_text)
+    if cue_currency and not parsed.requested_currency:
+        parsed.requested_currency = cue_currency
+        parsed.remember_preference = parsed.remember_preference or cue_remember
 
-    ask_clarification = _needs_clarification(parsed, attempts=attempts)
+    # Persist currency preference to LangGraph Store if expressed in this run
+    memory_trace = "none"
+    req_currency = normalize_currency_code(parsed.requested_currency)
+    if req_currency:
+        stored_prefs.preferred_currency = req_currency
+        save_user_preferences(store, user_id, stored_prefs)
+        memory_trace = f"saved preferred_currency='{req_currency}' (user={user_id})"
+    elif stored_prefs.preferred_currency:
+        memory_trace = f"loaded preferred_currency='{stored_prefs.preferred_currency}' (user={user_id})"
+
+    if stored_prefs.remote_only and not parsed.remote_only:
+        parsed.remote_only = True
+
+    # Preference-only directives (e.g. "Set my currency to USD") update Store without searching Adzuna
+    if req_currency and not parsed.role.strip() and not _has_hiring_intent(stripped_latest):
+        parsed.is_job_query = False
+        parsed.off_topic_reason = f"Saved preference: display currency set to {req_currency}."
+    else:
+        heuristic_off_topic = _detect_off_topic_reason(stripped_latest or latest_text)
+        if heuristic_off_topic is not None:
+            parsed.is_job_query = False
+            parsed.off_topic_reason = parsed.off_topic_reason or heuristic_off_topic
+            parsed.role = ""
+
+    if not parsed.is_job_query:
+        parsed.role = ""
+        parsed.off_topic_reason = (
+            parsed.off_topic_reason
+            or "Input does not appear to be a job-market or hiring request."
+        )
+    elif attempts >= 1 and not parsed.role.strip():
+        if _has_hiring_intent(latest_text) or parsed.location or _has_hiring_intent(raw_query):
+            parsed.role = "Software Engineer"
+            parsed.ambiguity_reasons = []
+        else:
+            parsed.is_job_query = False
+            parsed.off_topic_reason = (
+                f"Clarification '{latest_text[:80]}' did not specify a target job title or hiring domain."
+            )
+
+    out_of_scope = not parsed.is_job_query
+    ask_clarification = False if out_of_scope else _needs_clarification(parsed, attempts=attempts)
     trace_msg = (
         f"intake: role='{parsed.role}', location='{parsed.location}', "
-        f"country='{parsed.country}', needs_clarification={ask_clarification} [source={intake_source}]"
+        f"country='{parsed.country}', out_of_scope={out_of_scope}, "
+        f"needs_clarification={ask_clarification}, memory={memory_trace} [source={intake_source}]"
     )
 
     updates: dict[str, Any] = {
         "parsed_query": parsed.model_dump(),
+        "user_preferences": stored_prefs.model_dump(),
+        "out_of_scope": out_of_scope,
         "needs_clarification": ask_clarification,
         "trace": [trace_msg],
     }
     if not state.get("messages") and raw_query:
         updates["messages"] = [HumanMessage(content=raw_query)]
     return updates
+
+
+def reject_node(state: AgentState) -> dict[str, Any]:
+    """Terminate out-of-scope or preference-only inputs cleanly without calling job search APIs."""
+    parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
+    prefs = UserPreferences.model_validate(state.get("user_preferences") or {})
+    raw_query = (state.get("raw_query") or "").strip()
+    user_clarification = (state.get("user_clarification") or "").strip()
+    mock_mode = bool(state.get("mock_mode", False))
+    reason = (
+        parsed.off_topic_reason
+        or "Input does not specify a job role, skill, or hiring market to benchmark."
+    )
+    is_pref_update = reason.startswith("Saved preference:")
+
+    cur = normalize_country_code(parsed.country)
+    analytics_cur = prefs.preferred_currency or COUNTRY_CURRENCY.get(cur, "USD")
+    analytics = MarketAnalytics(
+        salary=SalaryStats(currency=analytics_cur),
+        volume=VolumeMetrics(),
+        confidence=ConfidenceAssessment(
+            score=0.0,
+            level="low",
+            factors={"domain_guard": 0.0},
+            warnings=[reason],
+        ),
+        sample_postings=[],
+    )
+
+    if is_pref_update:
+        headline = "Preferences Updated"
+        summary = (
+            f"{reason} Your preference is stored in long-term memory for upcoming runs. "
+            "Enter a target job role to benchmark salaries in your preferred currency."
+        )
+    else:
+        headline = "Out of Scope: Talent Market Queries Only"
+        summary = (
+            "I am a Talent Market Scout built strictly to benchmark job markets, active hiring demand, "
+            f"skills, and compensation. {reason} No job-board search was run."
+        )
+    brief = MarketBrief(
+        headline=headline,
+        hiring_outlook="Unavailable",
+        executive_summary=summary,
+        compensation_insights=[
+            reason
+            if is_pref_update
+            else "No job search was executed because no valid hiring role was provided."
+        ],
+        demand_and_hiring_signals=["Zero job-board queries were sent to Adzuna."],
+        skill_and_employer_landscape=[],
+        caveats_and_confidence=[reason],
+        recommended_actions=[
+            "Enter a target job title and optional location (for example: 'ML engineers in Hyderabad', "
+            "'Backend developers in Pune', or 'Senior Data Engineer in Austin, TX').",
+        ],
+    )
+    brief_markdown = (
+        f"# {brief.headline}\n\n"
+        f"> **Status:** `{'preferences-updated' if is_pref_update else 'out-of-scope'}` | "
+        "**Hiring Outlook:** `Unavailable`\n\n"
+        f"## Summary\n{summary}\n\n"
+        "## Try Asking For\n"
+        + "\n".join(f"- {act}" for act in brief.recommended_actions)
+        + "\n"
+    )
+    brief_json = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "mock" if mock_mode else "live",
+        "out_of_scope": True,
+        "preference_updated": is_pref_update,
+        "off_topic_reason": reason,
+        "user_preferences": prefs.model_dump(),
+        "raw_query": raw_query,
+        "user_clarification": user_clarification or None,
+        "retry_count": 0,
+        "effective_location": None,
+        "parsed_query": parsed.model_dump(),
+        "search_plan": None,
+        "analytics": analytics.model_dump(),
+        "brief": brief.model_dump(),
+        "fetch_errors": [],
+    }
+
+    return {
+        "out_of_scope": True,
+        "needs_clarification": False,
+        "fatal_error": False,
+        "raw_jobs": [],
+        "deduped_jobs": [],
+        "total_market_count": 0,
+        "fetch_errors": [],
+        "analytics": analytics.model_dump(),
+        "brief_structured": brief.model_dump(),
+        "brief_markdown": brief_markdown,
+        "brief_json": brief_json,
+        "messages": [AIMessage(content=brief_markdown)],
+        "trace": [f"reject: {'pref_saved' if is_pref_update else 'out_of_scope'} ({reason[:100]})"],
+    }
 
 
 def clarify_node(state: AgentState) -> dict[str, Any]:
@@ -375,6 +943,7 @@ def clarify_node(state: AgentState) -> dict[str, Any]:
         {
             "question": question,
             "ambiguity_reasons": reasons,
+            "parsed_role": parsed.role,
         }
     )
     answer_text = str(answer).strip() if answer is not None else ""
@@ -460,42 +1029,99 @@ def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
     )
 
 
+def _plan_from_tool_calls(
+    tool_calls: list[dict[str, Any]],
+    parsed: ParsedQuery,
+    rationale: str = "",
+) -> SearchPlan | None:
+    """Convert LLM-emitted search_adzuna_jobs tool calls into a validated SearchPlan."""
+    queries: list[SearchQuerySpec] = []
+    for idx, tc in enumerate(tool_calls):
+        if tc.get("name") != search_adzuna_jobs.name:
+            continue
+        args = dict(tc.get("args") or {})
+        what = str(args.get("what") or parsed.role or "Software Engineer").strip()
+        page = max(1, min(10, int(args.get("page") or (idx + 1))))
+        slug = re.sub(r"[^a-z0-9]+", "_", what.lower()).strip("_") or "query"
+        label = f"{slug}_page_{page}"
+        where = parsed.location if parsed.location else (args.get("where") or None)
+        queries.append(
+            SearchQuerySpec(
+                label=label,
+                country=normalize_country_code(args.get("country"), default=parsed.country),
+                what=what,
+                where=where,
+                results_per_page=50,
+                max_days_old=max(1, min(90, int(args.get("max_days_old") or parsed.max_days_old))),
+                full_time=args.get("full_time"),
+                permanent=args.get("permanent"),
+                contract=args.get("contract"),
+                page=page,
+            )
+        )
+        if len(queries) >= 4:
+            break
+
+    if not queries:
+        return None
+    if len(queries) == 1:
+        first = queries[0]
+        queries.append(
+            first.model_copy(update={"label": f"{first.label}_page_2", "page": first.page + 1})
+        )
+    return SearchPlan(
+        rationale=rationale or f"Tool-planned search for '{parsed.role}' via {search_adzuna_jobs.name}.",
+        queries=queries,
+    )
+
+
+def _build_plan_runnable(candidate_llm: Any, parsed: ParsedQuery) -> Runnable[Any, SearchPlan]:
+    """Bind search_adzuna_jobs tool and validate emitted tool calls inside the retry/fallback chain."""
+
+    def _parse_msg(ai_msg: Any) -> SearchPlan:
+        plan = _plan_from_tool_calls(
+            getattr(ai_msg, "tool_calls", None) or [],
+            parsed=parsed,
+            rationale=str(getattr(ai_msg, "content", "") or "").strip(),
+        )
+        if plan is None:
+            raise ValueError("Model returned no valid search_adzuna_jobs tool calls")
+        return plan
+
+    return candidate_llm.bind_tools([search_adzuna_jobs], tool_choice="required") | RunnableLambda(
+        _parse_msg
+    )
+
+
 def plan_node(state: AgentState) -> dict[str, Any]:
-    """Generate a targeted 2-query Adzuna SearchPlan fetching up to 100 listings."""
+    """Generate a targeted 2-query Adzuna SearchPlan using bound search_adzuna_jobs tool calls."""
     parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
     mock_mode = bool(state.get("mock_mode", False))
     plan_source = "deterministic"
     llm = _get_llm(mock_mode=mock_mode)
 
     if llm is not None:
-        structured_llm = llm.with_structured_output(SearchPlan).with_retry(stop_after_attempt=2)
+        fallback_llm = _get_fallback_llm(llm, mock_mode=mock_mode)
         prompt = (
-            "Design a concise 2-query Adzuna job search plan (max 3 queries) for the parsed request. "
-            "Query 1 should closely match the requested role, keywords, and location (page 1). "
-            "Query 2 should fetch page 2 for depth OR a closely related role synonym in the SAME location. "
-            "CRITICAL: If `location` is specified, keep `where` set to that exact location on EVERY query "
+            "You are planning job-market queries using the `search_adzuna_jobs` tool. "
+            "Emit 2 `search_adzuna_jobs` tool calls for the parsed request: "
+            "Call 1 should closely match the requested role, keywords, and location (page=1). "
+            "Call 2 should fetch page=2 for depth OR a closely related role synonym in the SAME location. "
+            "CRITICAL: If `location` is specified, keep `where` set to that exact location on EVERY tool call "
             "so out-of-region postings do not contaminate local compensation metrics. "
-            f"Country must remain '{parsed.country}'. Set results_per_page to 50 for full sample depth."
+            f"Country must remain '{parsed.country}'. Set results_per_page=50 on every call."
         )
         try:
-            plan: SearchPlan = structured_llm.invoke(
-                [
+            plan, plan_source = _invoke_with_retries_and_fallback(
+                primary_llm=llm,
+                fallback_llm=fallback_llm,
+                build_runnable=lambda candidate: _build_plan_runnable(candidate, parsed),
+                messages=[
                     SystemMessage(content=prompt),
                     HumanMessage(content=parsed.model_dump_json(indent=2)),
-                ]
+                ],
+                tag_suffix="bind_tools",
             )
-            for q in plan.queries:
-                q.country = normalize_country_code(q.country, default=parsed.country)
-                q.results_per_page = 50
-                if parsed.location and not q.where:
-                    q.where = parsed.location
-            # Guarantee at least 2 pages so high-volume markets aren't truncated at 1 page
-            if len(plan.queries) == 1:
-                first = plan.queries[0]
-                plan.queries.append(
-                    first.model_copy(update={"label": f"{first.label}_page_2", "page": first.page + 1})
-                )
-            plan_source = f"llm({llm.model_name})"
         except Exception as exc:
             plan_source = f"fallback({type(exc).__name__}: {str(exc)[:80]})"
             plan = _build_deterministic_plan(parsed)
@@ -507,6 +1133,7 @@ def plan_node(state: AgentState) -> dict[str, Any]:
     return {
         "search_plan": plan.model_dump(),
         "retry_count": 0,
+        "fatal_error": False,
         "effective_location": initial_effective_loc,
         "trace": [
             f"plan: {len(plan.queries)} queries ({[q.label for q in plan.queries]}) [source={plan_source}]"
@@ -515,7 +1142,7 @@ def plan_node(state: AgentState) -> dict[str, Any]:
 
 
 def fetch_node(state: AgentState) -> dict[str, Any]:
-    """Execute planned Adzuna queries with retry, normalization, and cumulative deduplication."""
+    """Execute planned Adzuna queries via search_adzuna_jobs @tool with retry and cumulative deduplication."""
     plan = SearchPlan.model_validate(state.get("search_plan") or {})
     mock_mode = bool(state.get("mock_mode", False))
     retry_count = int(state.get("retry_count") or 0)
@@ -524,24 +1151,46 @@ def fetch_node(state: AgentState) -> dict[str, Any]:
     raw_jobs: list[dict[str, Any]] = list(state.get("raw_jobs") or []) if retry_count > 0 else []
     fetch_errors: list[str] = list(state.get("fetch_errors") or []) if retry_count > 0 else []
     max_api_count = int(state.get("total_market_count") or 0) if retry_count > 0 else 0
+    fatal_error = bool(state.get("fatal_error", False)) if retry_count > 0 else False
 
     for spec in plan.queries:
         try:
-            result = fetch_adzuna_jobs(
-                what=spec.what,
-                where=spec.where,
-                country=spec.country,
-                results_per_page=spec.results_per_page,
-                max_days_old=spec.max_days_old,
-                page=spec.page,
-                full_time=spec.full_time,
-                permanent=spec.permanent,
-                contract=spec.contract,
-                source_query=spec.label,
-                mock_mode=mock_mode,
-            )
+            if fetch_adzuna_jobs is _DEFAULT_FETCH_ADZUNA_JOBS:
+                result = search_adzuna_jobs.invoke(
+                    {
+                        "what": spec.what,
+                        "where": spec.where,
+                        "country": spec.country,
+                        "results_per_page": spec.results_per_page,
+                        "max_days_old": spec.max_days_old,
+                        "page": spec.page,
+                        "full_time": spec.full_time,
+                        "permanent": spec.permanent,
+                        "contract": spec.contract,
+                        "source_query": spec.label,
+                        "mock_mode": mock_mode,
+                    }
+                )
+            else:
+                result = fetch_adzuna_jobs(
+                    what=spec.what,
+                    where=spec.where,
+                    country=spec.country,
+                    results_per_page=spec.results_per_page,
+                    max_days_old=spec.max_days_old,
+                    page=spec.page,
+                    full_time=spec.full_time,
+                    permanent=spec.permanent,
+                    contract=spec.contract,
+                    source_query=spec.label,
+                    mock_mode=mock_mode,
+                )
             max_api_count = max(max_api_count, int(result.get("count") or 0))
             raw_jobs.extend(result.get("jobs") or [])
+        except AdzunaConfigError as exc:
+            fatal_error = True
+            fetch_errors.append(f"[{spec.label}] {exc}")
+            break
         except Exception as exc:
             fetch_errors.append(f"[{spec.label}] {exc}")
 
@@ -553,9 +1202,11 @@ def fetch_node(state: AgentState) -> dict[str, Any]:
         "deduped_jobs": deduped_dicts,
         "total_market_count": max_api_count,
         "fetch_errors": fetch_errors,
+        "fatal_error": fatal_error,
         "trace": [
             f"fetch(attempt={retry_count + 1}): raw={len(raw_jobs)}, deduped={len(deduped_dicts)}, "
             f"api_count={max_api_count}, errors={len(fetch_errors)}"
+            + (", fatal_error=True" if fatal_error else "")
         ],
     }
 
@@ -628,6 +1279,7 @@ def broaden_node(state: AgentState) -> dict[str, Any]:
 def analyze_node(state: AgentState) -> dict[str, Any]:
     """Run deterministic Python analytics over deduplicated postings."""
     parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
+    prefs = UserPreferences.model_validate(state.get("user_preferences") or {})
     deduped_jobs = state.get("deduped_jobs") or []
     raw_jobs = state.get("raw_jobs") or []
     total_market_count = int(state.get("total_market_count") or 0)
@@ -640,12 +1292,18 @@ def analyze_node(state: AgentState) -> dict[str, Any]:
         country=parsed.country,
         fetch_errors=fetch_errors,
         target_role=parsed.role,
+        preferred_currency=prefs.preferred_currency,
     )
 
+    fx_note = (
+        f" (converted from {analytics.salary.native_currency})"
+        if analytics.salary.native_currency
+        else ""
+    )
     return {
         "analytics": analytics.model_dump(),
         "trace": [
-            f"analyze: median={analytics.salary.median} {analytics.salary.currency}, "
+            f"analyze: median={analytics.salary.median} {analytics.salary.currency}{fx_note}, "
             f"valid_salaries={analytics.salary.total_with_salary}, "
             f"confidence={analytics.confidence.score} ({analytics.confidence.level})"
         ],
@@ -692,11 +1350,23 @@ def _build_deterministic_brief(
     else:
         outlook = "Favourable"
 
-    if vol.deduped_count == 0:
+    is_auth_error = any(
+        tok in err.lower()
+        for err in fetch_errors
+        for tok in ("401", "403", "adzuna_app_id", "adzuna_app_key", "authentication failed")
+    )
+
+    if vol.deduped_count == 0 and is_auth_error:
+        exec_summary = (
+            f"The Adzuna search for '{parsed.role}' in {loc_label} failed due to invalid or missing "
+            "Adzuna API credentials (ADZUNA_APP_ID / ADZUNA_APP_KEY). Hiring outlook is unavailable "
+            "and confidence is 0.00 until valid API credentials are configured."
+        )
+    elif vol.deduped_count == 0:
         exec_summary = (
             f"No active postings matched '{parsed.role}' in {loc_label} across the executed queries. "
-            "Hiring outlook is unavailable and confidence is low; verify API credentials, broaden role keywords, "
-            "or remove location filters."
+            "Hiring outlook is unavailable and confidence is low; broaden role keywords, check synonyms, "
+            "or widen location filters."
         )
     else:
         median_str = (
@@ -750,7 +1420,10 @@ def _build_deterministic_brief(
     demand_signals = [
         f"Total market depth: {vol.total_api_count:,} active listings reported; {vol.deduped_count} unique postings analyzed after removing {vol.duplicate_count} duplicate(s) ({vol.duplicate_rate:.0%} overlap).",
         f"Work mode: {vol.remote_count} remote-tagged postings ({vol.remote_share:.0%} of sample).",
-        f"Freshness: {vol.recency_7d} posted within 7 days, {vol.recency_14d} within 8-14 days, {vol.recency_30d_plus} posted 30+ days ago.",
+        (
+            f"Freshness: {vol.recency_7d} posted within 7 days, {vol.recency_14d} within 8-14 days, "
+            f"{vol.recency_15_30d} within 15-30 days, {vol.recency_30d_plus} posted 30+ days ago."
+        ),
     ]
 
     top_skills_str = ", ".join(f"{s.name} ({s.count})" for s in vol.top_skills[:6]) or "None extracted"
@@ -768,24 +1441,38 @@ def _build_deterministic_brief(
     if fetch_errors:
         caveats.extend(fetch_errors)
 
-    work_mode_action = (
-        f"Emphasize remote collaboration norms and clear regional pay-band boundaries, "
-        f"as {vol.remote_share:.0%} of sampled roles explicitly tag remote work."
-        if parsed.remote_only
-        else "Include remote or hybrid flexibility in job specs to stay competitive."
-        if vol.remote_share >= 0.25
-        else "Highlight on-site/hybrid perks, as the sampled market skews predominantly location-bound."
-    )
+    if vol.deduped_count == 0:
+        if is_auth_error or fetch_errors:
+            actions = [
+                "Verify ADZUNA_APP_ID and ADZUNA_APP_KEY in .env (or pass --mock for offline testing) and re-run.",
+                f"Confirm country code '{parsed.country}' is active for your Adzuna API credentials.",
+                "Check network connectivity and API quota limits if transient errors persist.",
+            ]
+        else:
+            actions = [
+                "Broaden role keywords or test common title synonyms (removing niche qualifiers).",
+                "Widen or remove the location filter to include country-wide or major metro hubs.",
+                "Collect direct compensation benchmarks via recruiter outreach when public job-board volume is zero.",
+            ]
+    else:
+        work_mode_action = (
+            f"Emphasize remote collaboration norms and clear regional pay-band boundaries, "
+            f"as {vol.remote_share:.0%} of sampled roles explicitly tag remote work."
+            if parsed.remote_only
+            else "Include remote or hybrid flexibility in job specs to stay competitive."
+            if vol.remote_share >= 0.25
+            else "Highlight on-site/hybrid perks, as the sampled market skews predominantly location-bound."
+        )
 
-    actions = [
-        "Anchor target compensation offers near the P50-P75 range for competitive senior/specialized candidates."
-        if sal.median is not None
-        else "Collect direct comp benchmarks via recruiter screen since valid public salary disclosure is insufficient.",
-        f"Prioritize screening for high-frequency skills ({', '.join(s.name for s in vol.top_skills[:3])})."
-        if vol.top_skills
-        else "Refine role keywords to capture clearer technical skill requirements.",
-        work_mode_action,
-    ]
+        actions = [
+            "Anchor target compensation offers near the P50-P75 range for competitive senior/specialized candidates."
+            if sal.median is not None
+            else "Collect direct comp benchmarks via recruiter screen since valid public salary disclosure is insufficient.",
+            f"Prioritize screening for high-frequency skills ({', '.join(s.name for s in vol.top_skills[:3])})."
+            if vol.top_skills
+            else "Refine role keywords to capture clearer technical skill requirements.",
+            work_mode_action,
+        ]
 
     return MarketBrief(
         headline=headline,
@@ -834,6 +1521,7 @@ def render_brief_markdown(
         f"| Fetched Postings | {vol.fetched_count} |",
         f"| Deduplicated Postings Analyzed | {vol.deduped_count} |",
         f"| Remote Share | {vol.remote_share:.1%} ({vol.remote_count}/{vol.deduped_count}) |",
+        f"| Freshness (<=7d / 8-14d / 15-30d / >30d) | {vol.recency_7d} / {vol.recency_14d} / {vol.recency_15_30d} / {vol.recency_30d_plus} |",
         f"| Salary Coverage (Valid Role-Matched) | {sal.coverage_ratio:.1%} ({sal.total_with_salary}/{vol.deduped_count}) |",
         f"| Employer Pay Disclosure Rate | {emp_disc_rate:.1%} ({sal.reported_count}/{vol.deduped_count}) |",
         f"| Reported vs. Predicted Salaries | {sal.reported_count} reported / {sal.predicted_count} predicted |",
@@ -841,9 +1529,12 @@ def render_brief_markdown(
         f"| Reported-Only Median Salary | {_fmt_money(sal.reported_median, cur)} |",
         f"| P25 – P75 Range (IQR) | {_fmt_money(sal.p25, cur)} – {_fmt_money(sal.p75, cur)} ({_fmt_money(sal.iqr, cur)}) |",
         f"| P10 / P90 | {_fmt_money(sal.p10, cur)} / {_fmt_money(sal.p90, cur)} |",
-        "",
-        "## Compensation Insights",
     ]
+    if sal.native_currency and sal.fx_rate_applied:
+        lines.append(
+            f"| Currency Conversion (User Pref) | Native {sal.native_currency} -> {cur} (@ {sal.fx_rate_applied:.4f}) |"
+        )
+    lines.extend(["", "## Compensation Insights"])
     lines.extend(f"- {item}" for item in brief.compensation_insights)
     lines.extend(["", "## Demand & Hiring Signals"])
     lines.extend(f"- {item}" for item in brief.demand_and_hiring_signals)
@@ -872,10 +1563,11 @@ def render_brief_markdown(
     lines.extend(f"- {item}" for item in brief.recommended_actions)
 
     if analytics.sample_postings:
+        sample_cur = sal.native_currency or cur
         lines.extend(["", "## Sample Cited Postings"])
         for post in analytics.sample_postings:
-            s_min = _fmt_money(post.get("salary_min"), cur)
-            s_max = _fmt_money(post.get("salary_max"), cur)
+            s_min = _fmt_money(post.get("salary_min"), sample_cur)
+            s_max = _fmt_money(post.get("salary_max"), sample_cur)
             comp_str = f"{s_min}–{s_max}" if post.get("salary_min") or post.get("salary_max") else "Not disclosed"
             pred_tag = " (predicted)" if post.get("salary_is_predicted") else ""
             url = post.get("redirect_url") or ""
@@ -905,7 +1597,7 @@ def brief_node(state: AgentState) -> dict[str, Any]:
     )
 
     if llm is not None and has_usable_data:
-        structured_llm = llm.with_structured_output(MarketBrief).with_retry(stop_after_attempt=2)
+        fallback_llm = _get_fallback_llm(llm, mock_mode=mock_mode)
         system_prompt = (
             "You are a Talent Market Intelligence Analyst writing an executive brief. "
             "CRITICAL RULE: Never invent, estimate, or alter any numbers, percentages, counts, or salaries. "
@@ -915,7 +1607,7 @@ def brief_node(state: AgentState) -> dict[str, Any]:
             "Use `effective_location` (not just the original requested city) if the search was broadened on retry. "
             "Note: `remote_only: false` means the user did NOT restrict the search to remote roles—"
             "do NOT describe it as a preference for non-remote or on-site roles. "
-            "Note: `recency_30d_plus` counts ONLY postings older than 30 days. "
+            "Note: `recency_15_30d` counts postings aged 15–30 days, and `recency_30d_plus` counts ONLY postings older than 30 days. "
             "Set `hiring_outlook` to 'Favourable', 'Competitive', 'Hard to fill', or 'Unavailable' based on competing "
             "listing volume, recent posting velocity, seniority/skill scarcity, and data availability. "
             "Format currency amounts cleanly with currency symbols and thousands separators rounded to whole units "
@@ -932,14 +1624,23 @@ def brief_node(state: AgentState) -> dict[str, Any]:
             },
             indent=2,
         )
+
+        def _validate_brief(brief: MarketBrief) -> None:
+            if not brief.headline.strip() or not brief.executive_summary.strip():
+                raise ValueError("MarketBrief headline and executive_summary must be non-empty.")
+
         try:
-            brief_obj: MarketBrief = structured_llm.invoke(
-                [
+            brief_obj, brief_source = _invoke_with_retries_and_fallback(
+                primary_llm=llm,
+                fallback_llm=fallback_llm,
+                build_runnable=lambda candidate: _build_structured_runnable(
+                    candidate, MarketBrief, validator=_validate_brief
+                ),
+                messages=[
                     SystemMessage(content=system_prompt),
                     HumanMessage(content=user_payload),
-                ]
+                ],
             )
-            brief_source = f"llm({llm.model_name})"
         except Exception as exc:
             brief_source = f"fallback({type(exc).__name__}: {str(exc)[:80]})"
             brief_obj = _build_deterministic_brief(
@@ -964,6 +1665,7 @@ def brief_node(state: AgentState) -> dict[str, Any]:
         "mode": "mock" if mock_mode else "live",
         "raw_query": state.get("raw_query") or "",
         "user_clarification": state.get("user_clarification"),
+        "user_preferences": state.get("user_preferences"),
         "retry_count": retry_count,
         "effective_location": effective_location,
         "parsed_query": parsed.model_dump(),

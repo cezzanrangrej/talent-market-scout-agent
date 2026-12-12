@@ -121,6 +121,7 @@ def test_volume_metrics_recency_skills_and_dedupe_rate() -> None:
     assert vol.remote_share == pytest.approx(0.3333, rel=1e-3)
     assert vol.recency_7d == 1
     assert vol.recency_14d == 1
+    assert vol.recency_15_30d == 0
     assert vol.recency_30d_plus == 1
     assert vol.top_companies[0].name == "Acme AI"
     assert vol.top_companies[0].count == 2
@@ -287,79 +288,115 @@ def test_volume_recency_15_to_30_days_not_in_30d_plus() -> None:
     vol = compute_volume_metrics(jobs, total_api_count=3, fetched_count=3, reference_time=ref)
     assert vol.recency_7d == 0
     assert vol.recency_14d == 0
+    assert vol.recency_15_30d == 2
     assert vol.recency_30d_plus == 1
 
 
+def test_title_matching_excludes_off_discipline_and_missing_specialty() -> None:
+    from src.analytics import _title_matches_role
 
-def test_salary_guardrails_outlier_off_title_and_min_sample() -> None:
-    outlier = JobPosting(
-        id="outlier",
-        title="Rust Engineer",
-        salary_min=100000.0,
-        salary_max=3500000.0,
-        salary_is_predicted=False,
+    # Off-discipline: "AI Data Science" must not match "Senior Data Engineer"
+    assert _title_matches_role("AI Data Science", "Senior Data Engineer") is False
+    assert _title_matches_role("Data Analyst", "Senior Data Engineer") is False
+    assert _title_matches_role("Senior Data Engineer", "Senior Data Engineer") is True
+    assert _title_matches_role("Senior Data Quality Engineer", "Senior Data Engineer") is True
+
+    # Partial generic/specialty token: "Systems Engineer" without "Rust" must not match "Rust Systems Engineer"
+    assert _title_matches_role("Systems Engineer", "Rust Systems Engineer") is False
+    assert _title_matches_role("Senior Rust Systems Engineer", "Rust Systems Engineer") is True
+
+    # Longer (>3 non-generic tokens) role requires core specialty token ("rust")
+    long_target = "Senior Staff Rust Distributed Systems Platform Engineer"
+    assert _title_matches_role("Senior Distributed Systems Platform Engineer", long_target) is False
+    assert _title_matches_role("Senior Rust Distributed Systems Engineer", long_target) is True
+
+
+def test_low_salary_unit_mismatch_and_senior_warning() -> None:
+    # Obvious unit mismatches (< $15k USD or < ₹100k INR) are rejected into missing_count
+    usd_monthly = JobPosting(id="u1", title="Backend Engineer", salary_min=6000.0, salary_max=8000.0)
+    assert extract_salary_midpoint(usd_monthly, currency="USD") is None
+
+    inr_monthly = JobPosting(id="i1", title="Backend Engineer", salary_min=60000.0, salary_max=80000.0)
+    assert extract_salary_midpoint(inr_monthly, currency="INR") is None
+
+    # Senior/Lead INR postings like ₹151.2k–₹184.8k and ₹350k are flagged in suspicious_low_count & warnings
+    jobs = [
+        JobPosting(
+            id="s1",
+            title="Senior Business Intelligence Data Engineer",
+            salary_min=151200.0,
+            salary_max=184800.0,
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id="s2",
+            title="Senior Data Engineer",
+            salary_min=1600000.0,
+            salary_max=2000000.0,
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id="s3",
+            title="Senior Data Engineer",
+            salary_min=1800000.0,
+            salary_max=2200000.0,
+            salary_is_predicted=False,
+        ),
+    ]
+    res = run_market_analytics(
+        jobs, total_api_count=3, fetched_count=3, country="in", target_role="Senior Data Engineer"
     )
-    assert extract_salary_midpoint(outlier) is None
-
-    jobs = [
-        outlier,
-        JobPosting(
-            id="off-title",
-            title="Senior Backend Engineer",
-            salary_min=150000.0,
-            salary_max=200000.0,
-            salary_is_predicted=False,
-        ),
-        JobPosting(
-            id="rust-1",
-            title="Senior Rust Engineer",
-            salary_min=140000.0,
-            salary_max=180000.0,
-            salary_is_predicted=False,
-        ),
-        JobPosting(
-            id="rust-2",
-            title="Rust Systems Engineer",
-            salary_min=160000.0,
-            salary_max=210000.0,
-            salary_is_predicted=False,
-        ),
-    ]
-    stats = compute_salary_stats(jobs, currency="INR", target_role="Rust Engineer")
-    assert stats.total_with_salary == 2
-    assert stats.missing_count == 2
-    assert stats.median is None
-    assert stats.p10 is None
-    assert stats.p25 is None
-    assert stats.p75 is None
-    assert stats.p90 is None
-    assert stats.mean is None
-    assert stats.iqr is None
-    assert stats.reported_median is None
-    assert stats.min == 160000.0
-    assert stats.max == 185000.0
+    assert res.salary.suspicious_low_count == 1
+    assert any("suspiciously low" in w for w in res.confidence.warnings)
 
 
-def test_volume_recency_15_to_30_days_not_in_30d_plus() -> None:
-    ref = datetime(2026, 12, 12, 12, 0, 0, tzinfo=timezone.utc)
+def test_confidence_capped_low_when_zero_valid_salaries() -> None:
     jobs = [
         JobPosting(
-            id="1",
-            title="Backend Engineer",
-            created=(ref - timedelta(days=20)).isoformat(),
-        ),
-        JobPosting(
-            id="2",
-            title="Backend Engineer",
-            created=(ref - timedelta(days=30)).isoformat(),
-        ),
-        JobPosting(
-            id="3",
-            title="Backend Engineer",
-            created=(ref - timedelta(days=35)).isoformat(),
-        ),
+            id=str(i),
+            title="Engineer",
+            company=f"Co {i}",
+            location="Bengaluru",
+            salary_min=None,
+            salary_max=None,
+        )
+        for i in range(50)
     ]
-    vol = compute_volume_metrics(jobs, total_api_count=3, fetched_count=3, reference_time=ref)
-    assert vol.recency_7d == 0
-    assert vol.recency_14d == 0
-    assert vol.recency_30d_plus == 1
+    res = run_market_analytics(jobs, total_api_count=500, fetched_count=50, country="in")
+    assert res.salary.total_with_salary == 0
+    assert res.confidence.score <= 0.40
+    assert res.confidence.level == "low"
+
+
+def test_convert_salary_currency_and_run_market_analytics_with_preference() -> None:
+    jobs = [
+        JobPosting(
+            id=str(i),
+            title="Backend Engineer",
+            company=f"Co {i}",
+            location="Bengaluru",
+            salary_min=1_680_000.0,
+            salary_max=2_520_000.0,
+            salary_is_predicted=False,
+        )
+        for i in range(4)
+    ]
+
+    native_res = run_market_analytics(jobs, total_api_count=4, fetched_count=4, country="in")
+    assert native_res.salary.currency == "INR"
+    assert native_res.salary.native_currency is None
+    assert native_res.salary.median == 2_100_000.0
+
+    usd_res = run_market_analytics(
+        jobs,
+        total_api_count=4,
+        fetched_count=4,
+        country="in",
+        preferred_currency="USD",
+    )
+    assert usd_res.salary.currency == "USD"
+    assert usd_res.salary.native_currency == "INR"
+    assert usd_res.salary.fx_rate_applied is not None
+    assert usd_res.salary.median == 25_000.0
+    assert usd_res.salary.reported_median == 25_000.0
+    assert any("converted from native INR to preferred USD" in w for w in usd_res.confidence.warnings)

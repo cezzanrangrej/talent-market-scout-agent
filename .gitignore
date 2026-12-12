@@ -20,3 +20,6 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local reports
+AUDIT.md

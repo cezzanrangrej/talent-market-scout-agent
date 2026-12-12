@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Talent Market Scout</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" id="brand-home">Talent Market Scout</a>
+    <div class="topbar-right">
+      <select
+        id="currency-pref-select"
+        class="topbar-select"
+        aria-label="Preferred display currency"
+        title="Remembered salary currency preference across runs"
+      >
+        <option value="">Currency: Auto</option>
+        <option value="INR">Currency: INR</option>
+        <option value="USD">Currency: USD</option>
+        <option value="GBP">Currency: GBP</option>
+        <option value="EUR">Currency: EUR</option>
+        <option value="CAD">Currency: CAD</option>
+        <option value="AUD">Currency: AUD</option>
+        <option value="SGD">Currency: SGD</option>
+      </select>
+      <button
+        type="button"
+        class="datasource-btn"
+        id="datasource-toggle"
+        title="Click to toggle Live / Mock mode"
+      >Data source: Adzuna · Live mode</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Screen 1: Intake -->
+    <section id="screen-intake" class="container-narrow">
+      <h1 class="hero-title">What role are you hiring for?</h1>
+      <p class="subtitle">
+        Describe it in plain words. If something important is missing, the scout will pause and ask.
+      </p>
+
+      <form id="intake-form">
+        <label class="field-label" for="query-input">Your request</label>
+        <textarea
+          id="query-input"
+          class="input-box"
+          rows="3"
+          placeholder="e.g. Data engineers in Bengaluru with 2 to 4 years of experience"
+        ></textarea>
+        <div id="intake-error" class="inline-error hidden"></div>
+        <div class="form-actions">
+          <button type="submit" id="scout-submit-btn" class="btn btn-primary">
+            Scout the market
+          </button>
+        </div>
+      </form>
+
+      <div class="try-row">
+        <span>Try:</span>
+        <button type="button" class="chip" data-example="ML engineers in Hyderabad">
+          ML engineers in Hyderabad
+        </button>
+        <button type="button" class="chip" data-example="Hire developers">
+          Hire developers
+        </button>
+      </div>
+    </section>
+
+    <!-- Screen 2: HITL Clarification Pause -->
+    <section id="screen-clarify" class="container-narrow hidden">
+      <div class="context-query">
+        Your request: <strong id="clarify-raw-query"></strong>
+      </div>
+
+      <div class="pause-card">
+        <div class="pause-eyebrow">PAUSED &middot; WAITING FOR YOU</div>
+        <h2 class="pause-headline" id="clarify-headline"></h2>
+        <p class="pause-detail" id="clarify-detail"></p>
+
+        <form id="clarify-form">
+          <label class="field-label" for="clarify-input">Your answer</label>
+          <input
+            id="clarify-input"
+            type="text"
+            class="input-box"
+            placeholder="e.g. Backend developers in Pune"
+          />
+          <div id="clarify-error" class="inline-error hidden"></div>
+          <div class="form-actions">
+            <button type="submit" id="clarify-submit-btn" class="btn btn-primary">
+              Continue the run
+            </button>
+            <button type="button" id="start-over-btn" class="btn btn-outline">
+              Start over
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="thread-meta">
+        Run thread: <code id="clarify-thread-id"></code> &middot; your answer resumes this same run.
+      </div>
+    </section>
+
+    <!-- Screen 3: Live Progress -->
+    <section id="screen-progress" class="container-narrow hidden">
+      <h1 class="page-title" id="scouting-heading">Scouting role</h1>
+      <div class="card progress-list" id="progress-steps"></div>
+    </section>
+
+    <!-- Screen 4: Final Talent Market Brief -->
+    <section id="screen-brief" class="container-wide hidden">
+      <div class="brief-header">
+        <h1 class="page-title" id="brief-title"></h1>
+        <button type="button" id="new-search-btn" class="btn btn-outline btn-sm">
+          New search
+        </button>
+      </div>
+
+      <div id="broaden-banner" class="banner banner-amber hidden"></div>
+      <div id="error-banner" class="banner banner-error hidden"></div>
+
+      <div class="kpi-grid" id="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-label">Postings analysed</div>
+          <div class="kpi-value" id="kpi-postings">0</div>
+          <div class="kpi-caption">after removing duplicates</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Median salary</div>
+          <div class="kpi-value" id="kpi-median">Withheld</div>
+          <div class="kpi-caption" id="kpi-median-caption">from 0 of 0 postings with salary</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Top hiring company</div>
+          <div class="kpi-value" id="kpi-company">&mdash;</div>
+          <div class="kpi-caption" id="kpi-company-caption">0 postings</div>
+        </div>
+      </div>
+
+      <div class="card section-card">
+        <h2 class="section-title">Summary</h2>
+        <p class="summary-body" id="brief-summary"></p>
+      </div>
+
+      <div class="card section-card hidden" id="out-of-scope-card">
+        <h2 class="section-title">Try asking for a hiring market instead</h2>
+        <ul class="caveat-list" id="out-of-scope-examples"></ul>
+      </div>
+
+      <div class="card section-card" id="skills-card">
+        <h2 class="section-title">Skills asked for most</h2>
+        <div id="brief-skills"></div>
+      </div>
+
+      <div class="card section-card" id="postings-card">
+        <h2 class="section-title">Source postings</h2>
+        <div class="posting-list" id="brief-postings"></div>
+      </div>
+
+      <div class="card section-card" id="caveats-card">
+        <h2 class="section-title">What this data can't tell you</h2>
+        <ul class="caveat-list" id="brief-caveats"></ul>
+      </div>
+
+      <div class="brief-utilities">
+        <div class="download-bar">
+          <div class="thread-meta" id="brief-thread-footer"></div>
+          <div class="download-actions">
+            <button type="button" id="download-json-btn" class="btn btn-outline btn-sm">
+              Download JSON
+            </button>
+            <button type="button" id="download-md-btn" class="btn btn-outline btn-sm">
+              Download Markdown
+            </button>
+          </div>
+        </div>
+
+        <details class="trace-drawer">
+          <summary>Full brief metrics, recommendations &amp; LangGraph trace</summary>
+          <div class="trace-meta-grid" id="trace-meta-grid"></div>
+          <div id="extra-brief-sections"></div>
+          <ol class="trace-list" id="trace-list"></ol>
+        </details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -22,6 +22,132 @@ from src.tools import COUNTRY_CURRENCY, normalize_country_code
 MAX_SALARY_SPREAD_RATIO = 3.0
 MIN_SALARY_SAMPLE_FOR_MEDIAN = 3
 
+# Reject clear unit mismatches (e.g. monthly/hourly amounts entered into annual salary fields).
+MIN_ANNUAL_SALARY_BY_CURRENCY: dict[str, float] = {
+    "INR": 100_000.0,
+    "USD": 15_000.0,
+    "GBP": 15_000.0,
+    "EUR": 15_000.0,
+    "CAD": 15_000.0,
+    "AUD": 15_000.0,
+    "CHF": 15_000.0,
+    "SGD": 15_000.0,
+    "NZD": 15_000.0,
+}
+
+# Flag suspiciously low midpoints when job/target role is senior, lead, staff, or executive.
+SENIOR_LOW_SALARY_THRESHOLD: dict[str, float] = {
+    "INR": 500_000.0,
+    "USD": 45_000.0,
+    "GBP": 40_000.0,
+    "EUR": 40_000.0,
+    "CAD": 45_000.0,
+    "AUD": 45_000.0,
+    "CHF": 50_000.0,
+    "SGD": 45_000.0,
+    "NZD": 45_000.0,
+}
+
+SENIOR_LEVEL_TITLE_RE = re.compile(
+    r"\b(?:senior|sr\.?|staff|lead|principal|architect|director|vp|head|executive)\b",
+    re.IGNORECASE,
+)
+
+# Indicative units per 1 USD for cross-currency user preference conversion.
+FX_RATES_PER_USD: dict[str, float] = {
+    "USD": 1.0,
+    "INR": 84.0,
+    "GBP": 0.79,
+    "EUR": 0.92,
+    "CAD": 1.39,
+    "AUD": 1.53,
+    "SGD": 1.34,
+    "CHF": 0.88,
+    "NZD": 1.68,
+    "BRL": 5.80,
+    "MXN": 20.0,
+    "PLN": 4.05,
+    "ZAR": 18.10,
+}
+
+CURRENCY_ALIASES: dict[str, str] = {
+    "usd": "USD",
+    "us dollar": "USD",
+    "us dollars": "USD",
+    "dollar": "USD",
+    "dollars": "USD",
+    "inr": "INR",
+    "rupee": "INR",
+    "rupees": "INR",
+    "gbp": "GBP",
+    "pound": "GBP",
+    "pounds": "GBP",
+    "sterling": "GBP",
+    "eur": "EUR",
+    "euro": "EUR",
+    "euros": "EUR",
+    "cad": "CAD",
+    "aud": "AUD",
+    "sgd": "SGD",
+    "chf": "CHF",
+    "nzd": "NZD",
+    "brl": "BRL",
+    "mxn": "MXN",
+    "pln": "PLN",
+    "zar": "ZAR",
+}
+
+# Role-function families so e.g. "AI Data Science" does not match "Senior Data Engineer".
+TITLE_FUNCTION_GROUPS: dict[str, set[str]] = {
+    "engineering": {
+        "engineer",
+        "engineering",
+        "developer",
+        "programmer",
+        "architect",
+        "sre",
+        "devops",
+        "swe",
+        "sdet",
+    },
+    "science": {"scientist", "science", "researcher"},
+    "analytics": {"analyst", "analytics"},
+    "management": {"manager", "director", "head", "vp", "pm"},
+    "design": {"designer", "ux", "ui"},
+}
+
+CORE_SPECIALTY_TOKENS = {
+    "rust",
+    "python",
+    "java",
+    "golang",
+    "go",
+    "c++",
+    "typescript",
+    "javascript",
+    "ml",
+    "ai",
+    "data",
+    "backend",
+    "frontend",
+    "fullstack",
+    "full-stack",
+    "cloud",
+    "devops",
+    "sre",
+    "security",
+    "ios",
+    "android",
+    "embedded",
+    "react",
+    "kubernetes",
+    "aws",
+    "gcp",
+    "azure",
+    "product",
+    "qa",
+}
+
 # Generic title words ignored when checking whether a posting matches the requested specialty.
 TITLE_GENERIC_TOKENS = {
     "senior",
@@ -121,41 +247,88 @@ def compute_percentile(sorted_values: list[float], pct: float) -> float | None:
     return round(val, 2)
 
 
+def _token_matches_title(tok: str, title_lower: str) -> bool:
+    candidates = ROLE_TOKEN_SYNONYMS.get(tok, (tok,))
+    return any(
+        re.search(rf"(?<![a-z0-9]){re.escape(cand)}(?![a-z0-9])", title_lower)
+        for cand in candidates
+    )
+
+
 def _title_matches_role(job_title: str, target_role: str | None) -> bool:
-    """Ensure off-title postings (e.g., Backend Engineer in a Rust search) do not skew salary stats."""
+    """Ensure off-title postings (e.g., AI Data Science in Data Engineer search) do not skew salary stats."""
     if not target_role or not job_title:
         return True
-    role_tokens = [
-        t.lower()
-        for t in re.findall(r"[a-zA-Z0-9+#.]+", target_role)
-        if len(t) > 1 and t.lower() not in TITLE_GENERIC_TOKENS
-    ]
+
+    target_all_tokens = [t.lower() for t in re.findall(r"[a-zA-Z0-9+#.]+", target_role) if len(t) > 1]
+    title_lower = job_title.lower()
+    title_all_tokens = {t.lower() for t in re.findall(r"[a-zA-Z0-9+#.]+", job_title)}
+
+    # Enforce role-function compatibility when target_role specifies a discipline noun
+    target_groups = {
+        grp for grp, words in TITLE_FUNCTION_GROUPS.items() if any(w in target_all_tokens for w in words)
+    }
+    if target_groups:
+        title_groups = {
+            grp for grp, words in TITLE_FUNCTION_GROUPS.items() if title_all_tokens & words
+        }
+        if not (target_groups & title_groups):
+            return False
+
+    role_tokens = [t for t in target_all_tokens if t not in TITLE_GENERIC_TOKENS]
     if not role_tokens:
         return True
-    title_lower = job_title.lower()
-    for tok in role_tokens:
-        candidates = ROLE_TOKEN_SYNONYMS.get(tok, (tok,))
-        for cand in candidates:
-            if re.search(rf"(?<![a-z0-9]){re.escape(cand)}(?![a-z0-9])", title_lower):
-                return True
-    return False
+
+    matched_tokens = [tok for tok in role_tokens if _token_matches_title(tok, title_lower)]
+    if len(role_tokens) <= 3:
+        return len(matched_tokens) == len(role_tokens)
+
+    # For longer role names (>3 non-generic tokens), require core specialty/skill tokens + >=2/3 match
+    core_tokens = [tok for tok in role_tokens if tok in CORE_SPECIALTY_TOKENS] or [role_tokens[0]]
+    if not all(_token_matches_title(tok, title_lower) for tok in core_tokens):
+        return False
+    min_required = max(2, (len(role_tokens) * 2 + 2) // 3)
+    return len(matched_tokens) >= min_required
 
 
-def extract_salary_midpoint(job: JobPosting) -> float | None:
-    """Return valid positive midpoint (or single bound), rejecting extreme outlier spreads."""
+def extract_salary_midpoint(job: JobPosting, currency: str = "USD") -> float | None:
+    """Return valid positive midpoint (or single bound), rejecting extreme spreads and unit mismatches."""
     s_min = job.salary_min if (job.salary_min is not None and job.salary_min > 0) else None
     s_max = job.salary_max if (job.salary_max is not None and job.salary_max > 0) else None
+    midpoint: float | None = None
     if s_min is not None and s_max is not None:
         if s_min > s_max:
             s_min, s_max = s_max, s_min
         if (s_max / s_min) > MAX_SALARY_SPREAD_RATIO:
             return None
-        return (s_min + s_max) / 2.0
-    if s_min is not None:
-        return s_min
-    if s_max is not None:
-        return s_max
-    return None
+        midpoint = (s_min + s_max) / 2.0
+    elif s_min is not None:
+        midpoint = s_min
+    elif s_max is not None:
+        midpoint = s_max
+
+    if midpoint is None:
+        return None
+    min_annual = MIN_ANNUAL_SALARY_BY_CURRENCY.get(currency.upper(), 15_000.0)
+    if midpoint < min_annual:
+        return None
+    return midpoint
+
+
+def _is_suspicious_low_salary(
+    job: JobPosting,
+    midpoint: float,
+    currency: str,
+    target_role: str | None,
+) -> bool:
+    """Detect implausibly low midpoints for senior/lead/staff/executive postings."""
+    is_senior_plus = bool(SENIOR_LEVEL_TITLE_RE.search(job.title or "")) or bool(
+        target_role and SENIOR_LEVEL_TITLE_RE.search(target_role)
+    )
+    if not is_senior_plus:
+        return False
+    threshold = SENIOR_LOW_SALARY_THRESHOLD.get(currency.upper(), 45_000.0)
+    return midpoint < threshold
 
 
 def compute_salary_stats(
@@ -169,15 +342,18 @@ def compute_salary_stats(
     predicted_count = 0
     reported_count = 0
     missing_count = 0
+    suspicious_low_count = 0
 
     for job in jobs:
         if not _title_matches_role(job.title, target_role):
             missing_count += 1
             continue
-        midpoint = extract_salary_midpoint(job)
+        midpoint = extract_salary_midpoint(job, currency=currency)
         if midpoint is None:
             missing_count += 1
             continue
+        if _is_suspicious_low_salary(job, midpoint, currency, target_role):
+            suspicious_low_count += 1
         midpoints.append(midpoint)
         if job.salary_is_predicted:
             predicted_count += 1
@@ -196,6 +372,7 @@ def compute_salary_stats(
             predicted_count=0,
             total_with_salary=0,
             missing_count=missing_count,
+            suspicious_low_count=0,
             coverage_ratio=0.0,
         )
 
@@ -213,6 +390,7 @@ def compute_salary_stats(
         predicted_count=predicted_count,
         total_with_salary=total_with_salary,
         missing_count=missing_count,
+        suspicious_low_count=suspicious_low_count,
         coverage_ratio=coverage_ratio,
         min=round(midpoints[0], 2),
         p10=compute_percentile(midpoints, 10) if has_enough_for_median else None,
@@ -283,6 +461,7 @@ def compute_volume_metrics(
     remote_count = 0
     recency_7d = 0
     recency_14d = 0
+    recency_15_30d = 0
     recency_30d_plus = 0
 
     contract_time_counter: Counter[str] = Counter()
@@ -316,7 +495,9 @@ def compute_volume_metrics(
                 recency_7d += 1
             elif age_days <= 14.0:
                 recency_14d += 1
-            elif age_days > 30.0:
+            elif age_days <= 30.0:
+                recency_15_30d += 1
+            else:
                 recency_30d_plus += 1
 
         combined_text = f"{job.title} {job.description}"
@@ -335,6 +516,7 @@ def compute_volume_metrics(
         remote_share=remote_share,
         recency_7d=recency_7d,
         recency_14d=recency_14d,
+        recency_15_30d=recency_15_30d,
         recency_30d_plus=recency_30d_plus,
         contract_time_breakdown=dict(contract_time_counter),
         contract_type_breakdown=dict(contract_type_counter),
@@ -405,7 +587,15 @@ def compute_confidence(
                 "Adzuna estimates may skew true employer bands."
             )
 
-    # 4. Fetch reliability factor
+    # 4. Flag suspiciously low salaries for senior/lead roles
+    if salary.suspicious_low_count > 0:
+        low_thresh = SENIOR_LOW_SALARY_THRESHOLD.get(salary.currency.upper(), 45_000.0)
+        warnings.append(
+            f"{salary.suspicious_low_count} senior/lead salary figure(s) appear suspiciously low "
+            f"(< {salary.currency} {low_thresh:,.0f}); possible monthly rate, junior level, or unit mismatch."
+        )
+
+    # 5. Fetch reliability factor
     fetch_health = max(0.0, 1.0 - 0.25 * len(errors))
     if errors:
         warnings.append(f"{len(errors)} query error(s) occurred during data collection.")
@@ -419,8 +609,10 @@ def compute_confidence(
             + 0.30 * employer_disclosure_rate
             + 0.10 * fetch_health
         )
-        # Guardrail: never report HIGH when employer-reported pay is sparse, sample is small, or median is withheld
-        if employer_disclosure_rate < 0.30 or volume.deduped_count < 20 or salary.median is None:
+        # Guardrail: cap at LOW (<=0.40) when zero valid salaries exist; never report HIGH when sparse/small
+        if salary.total_with_salary == 0:
+            raw_score = min(raw_score, 0.40)
+        elif employer_disclosure_rate < 0.30 or volume.deduped_count < 20 or salary.median is None:
             raw_score = min(raw_score, 0.69)
         score = round(max(0.0, min(1.0, raw_score)), 3)
 
@@ -449,14 +641,15 @@ def _select_sample_postings(
     jobs: list[JobPosting],
     limit: int = 5,
     target_role: str | None = None,
+    currency: str = "USD",
 ) -> list[dict[str, Any]]:
     """Select representative postings (preferring role-matched listings with valid reported salaries)."""
     ranked = sorted(
         jobs,
         key=lambda j: (
             int(_title_matches_role(j.title, target_role)),
-            int(extract_salary_midpoint(j) is not None and not j.salary_is_predicted),
-            int(extract_salary_midpoint(j) is not None),
+            int(extract_salary_midpoint(j, currency=currency) is not None and not j.salary_is_predicted),
+            int(extract_salary_midpoint(j, currency=currency) is not None),
             j.created or "",
         ),
         reverse=True,
@@ -480,6 +673,65 @@ def _select_sample_postings(
     return samples
 
 
+def normalize_currency_code(currency: str | None) -> str | None:
+    """Normalize a currency name or 3-letter ISO code into a supported FX currency."""
+    if not currency:
+        return None
+    cleaned = currency.strip().lower()
+    if cleaned in CURRENCY_ALIASES:
+        return CURRENCY_ALIASES[cleaned]
+    upper = cleaned.upper()
+    return upper if upper in FX_RATES_PER_USD else None
+
+
+def convert_salary_currency(
+    salary: SalaryStats,
+    target_currency: str | None,
+) -> tuple[SalaryStats, str | None]:
+    """Convert SalaryStats into target_currency using indicative FX rates, preserving native_currency."""
+    norm_target = normalize_currency_code(target_currency)
+    source_currency = salary.currency.upper()
+    if (
+        not norm_target
+        or norm_target == source_currency
+        or norm_target not in FX_RATES_PER_USD
+        or source_currency not in FX_RATES_PER_USD
+    ):
+        return salary, None
+
+    fx_rate = FX_RATES_PER_USD[norm_target] / FX_RATES_PER_USD[source_currency]
+
+    def _scale(val: float | None) -> float | None:
+        return round(val * fx_rate, 2) if val is not None else None
+
+    new_p25 = _scale(salary.p25)
+    new_p75 = _scale(salary.p75)
+    new_iqr = round(new_p75 - new_p25, 2) if (new_p25 is not None and new_p75 is not None) else None
+
+    converted = salary.model_copy(
+        update={
+            "currency": norm_target,
+            "native_currency": source_currency,
+            "fx_rate_applied": round(fx_rate, 6),
+            "min": _scale(salary.min),
+            "p10": _scale(salary.p10),
+            "p25": new_p25,
+            "median": _scale(salary.median),
+            "mean": _scale(salary.mean),
+            "p75": new_p75,
+            "p90": _scale(salary.p90),
+            "max": _scale(salary.max),
+            "iqr": new_iqr,
+            "reported_median": _scale(salary.reported_median),
+        }
+    )
+    note = (
+        f"Compensation converted from native {source_currency} to preferred {norm_target} "
+        f"(indicative FX rate: 1 {source_currency} = {fx_rate:.4f} {norm_target})."
+    )
+    return converted, note
+
+
 def run_market_analytics(
     jobs: list[JobPosting | dict[str, Any]],
     total_api_count: int = 0,
@@ -488,15 +740,16 @@ def run_market_analytics(
     fetch_errors: list[str] | None = None,
     reference_time: datetime | None = None,
     target_role: str | None = None,
+    preferred_currency: str | None = None,
 ) -> MarketAnalytics:
     """Run the complete deterministic analytics pipeline over deduped job postings."""
     parsed_jobs = [
         j if isinstance(j, JobPosting) else JobPosting.model_validate(j) for j in jobs
     ]
     norm_country = normalize_country_code(country)
-    currency = COUNTRY_CURRENCY.get(norm_country, "USD")
+    native_currency = COUNTRY_CURRENCY.get(norm_country, "USD")
 
-    salary = compute_salary_stats(parsed_jobs, currency=currency, target_role=target_role)
+    salary = compute_salary_stats(parsed_jobs, currency=native_currency, target_role=target_role)
     volume = compute_volume_metrics(
         parsed_jobs,
         total_api_count=total_api_count,
@@ -504,7 +757,13 @@ def run_market_analytics(
         reference_time=reference_time,
     )
     confidence = compute_confidence(salary, volume, fetch_errors=fetch_errors)
-    sample_postings = _select_sample_postings(parsed_jobs, limit=5, target_role=target_role)
+    salary, fx_note = convert_salary_currency(salary, preferred_currency)
+    if fx_note and salary.total_with_salary > 0:
+        confidence.warnings.append(fx_note)
+
+    sample_postings = _select_sample_postings(
+        parsed_jobs, limit=5, target_role=target_role, currency=native_currency
+    )
 
     return MarketAnalytics(
         salary=salary,

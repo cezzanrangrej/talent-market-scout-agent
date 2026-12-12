@@ -9,27 +9,44 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
+from langgraph.store.base import BaseStore
+from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
 
+from src.analytics import normalize_currency_code
 from src.graph import build_graph
+from src.nodes import get_user_preferences, save_user_preferences
+
+_DEFAULT_CLI_STORE = InMemoryStore()
 
 
 def run_scout(
     query: str,
     mock_mode: bool = False,
     thread_id: str | None = None,
+    user_id: str = "default",
+    preferred_currency: str | None = None,
+    store: BaseStore | None = None,
     clarification_provider: Any = None,
     console: Console | None = None,
 ) -> dict[str, Any]:
     """Execute the Talent Market Scout LangGraph pipeline, handling clarify interrupts."""
     load_dotenv()
     console = console or Console()
-    graph = build_graph()
+    active_store = store if store is not None else _DEFAULT_CLI_STORE
+    if preferred_currency:
+        norm_cur = normalize_currency_code(preferred_currency)
+        if norm_cur:
+            prefs = get_user_preferences(active_store, user_id)
+            prefs.preferred_currency = norm_cur
+            save_user_preferences(active_store, user_id, prefs)
+
+    graph = build_graph(store=active_store)
     tid = thread_id or str(uuid.uuid4())
-    config = {"configurable": {"thread_id": tid}}
+    config = {"configurable": {"thread_id": tid, "user_id": user_id or "default"}}
 
     initial_state: dict[str, Any] = {
         "raw_query": query,
@@ -98,6 +115,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Optional LangGraph thread ID for InMemorySaver checkpointing.",
     )
     parser.add_argument(
+        "--user-id",
+        type=str,
+        default="default",
+        help="User namespace ID for LangGraph Store preference memory.",
+    )
+    parser.add_argument(
+        "--currency",
+        type=str,
+        default=None,
+        help="Optional preferred display currency (e.g., USD, INR, GBP, EUR) saved in Store.",
+    )
+    parser.add_argument(
         "--save-prefix",
         type=str,
         default=None,
@@ -137,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
         query=query,
         mock_mode=args.mock,
         thread_id=args.thread_id,
+        user_id=args.user_id,
+        preferred_currency=args.currency,
         console=console,
     )
 

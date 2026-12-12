@@ -1,0 +1,303 @@
+{
+  "generated_at": "2026-12-12T12:14:31.998144+00:00",
+  "mode": "live",
+  "raw_query": "Rust Engineer in Bengaluru",
+  "user_clarification": null,
+  "retry_count": 2,
+  "effective_location": "IN (Country-wide) (broadened from Bengaluru)",
+  "parsed_query": {
+    "role": "Rust Engineer",
+    "keywords": [
+      "Rust"
+    ],
+    "location": "Bengaluru",
+    "country": "in",
+    "remote_only": false,
+    "seniority": "unspecified",
+    "employment_type": "unspecified",
+    "max_days_old": 30,
+    "results_per_query": 50,
+    "ambiguity_reasons": []
+  },
+  "search_plan": {
+    "rationale": "Broadened search after sparse initial sample (retry 2: widened location='country-wide', role='Rust Engineer', max_days_old=90).",
+    "queries": [
+      {
+        "label": "broaden_retry_2_regional",
+        "country": "in",
+        "what": "Rust Engineer",
+        "where": null,
+        "results_per_page": 50,
+        "max_days_old": 90,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 1
+      }
+    ]
+  },
+  "analytics": {
+    "salary": {
+      "currency": "INR",
+      "reported_count": 0,
+      "predicted_count": 0,
+      "total_with_salary": 0,
+      "missing_count": 27,
+      "suspicious_low_count": 0,
+      "coverage_ratio": 0.0,
+      "min": null,
+      "p10": null,
+      "p25": null,
+      "median": null,
+      "mean": null,
+      "p75": null,
+      "p90": null,
+      "max": null,
+      "iqr": null,
+      "reported_median": null
+    },
+    "volume": {
+      "total_api_count": 27,
+      "fetched_count": 38,
+      "deduped_count": 27,
+      "duplicate_count": 11,
+      "duplicate_rate": 0.2895,
+      "remote_count": 1,
+      "remote_share": 0.037,
+      "recency_7d": 5,
+      "recency_14d": 1,
+      "recency_15_30d": 10,
+      "recency_30d_plus": 11,
+      "contract_time_breakdown": {
+        "unspecified": 16,
+        "full_time": 11
+      },
+      "contract_type_breakdown": {
+        "unspecified": 24,
+        "permanent": 2,
+        "contract": 1
+      },
+      "top_companies": [
+        {
+          "name": "Zscaler",
+          "count": 12,
+          "share": 0.4444
+        },
+        {
+          "name": "Blackfig Tech",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "LTM",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "Scripbox",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "Recruit Right Solutions",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "JPMorganChase",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "Microsoft Corporation",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "Elwood Technologies",
+          "count": 1,
+          "share": 0.037
+        }
+      ],
+      "top_locations": [
+        {
+          "name": "Bangalore, Karnataka",
+          "count": 10,
+          "share": 0.3704
+        },
+        {
+          "name": "India",
+          "count": 8,
+          "share": 0.2963
+        },
+        {
+          "name": "Hyderabad, Telangana",
+          "count": 3,
+          "share": 0.1111
+        },
+        {
+          "name": "Pune, Maharashtra",
+          "count": 2,
+          "share": 0.0741
+        },
+        {
+          "name": "Richmond Town, Bangalore",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "Noida, Ghaziabad",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "Thane, Maharashtra",
+          "count": 1,
+          "share": 0.037
+        },
+        {
+          "name": "Mohali, Punjab",
+          "count": 1,
+          "share": 0.037
+        }
+      ],
+      "top_categories": [
+        {
+          "name": "IT Jobs",
+          "count": 27,
+          "share": 1.0
+        }
+      ],
+      "top_skills": [
+        {
+          "name": "Rust",
+          "count": 17,
+          "share": 0.6296
+        },
+        {
+          "name": "Agile",
+          "count": 12,
+          "share": 0.4444
+        },
+        {
+          "name": "Azure",
+          "count": 2,
+          "share": 0.0741
+        },
+        {
+          "name": "TypeScript",
+          "count": 1,
+          "share": 0.037
+        }
+      ]
+    },
+    "confidence": {
+      "score": 0.343,
+      "level": "low",
+      "factors": {
+        "sample_size": 0.54,
+        "salary_coverage": 0.0,
+        "reported_salary_ratio": 0.0,
+        "employer_disclosure_rate": 0.0,
+        "fetch_health": 1.0
+      },
+      "warnings": [
+        "Only 0 valid role-matched salary sample(s) after filtering off-title postings and extreme ranges (minimum 3 required); median and percentiles withheld."
+      ]
+    },
+    "sample_postings": [
+      {
+        "id": "6000633006",
+        "title": "Senior Rust Developer",
+        "company": "Aftershoot",
+        "location": "India",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-12T10:07:51Z",
+        "redirect_url": "https://www.adzuna.in/details/6000633006?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5972870850",
+        "title": "Software Engineer - RUST (London based)",
+        "company": "Elwood Technologies",
+        "location": "India",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-20T18:35:39Z",
+        "redirect_url": "https://www.adzuna.in/details/5972870850?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5972599584",
+        "title": "Senior Staff Software Development Engineer- (Rust/C++/Go) Networking",
+        "company": "Zscaler",
+        "location": "Bangalore, Karnataka",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-20T12:40:43Z",
+        "redirect_url": "https://www.adzuna.in/details/5972599584?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5972599576",
+        "title": "Senior Software Development Engineer- (Rust/C++/Go) Networking",
+        "company": "Zscaler",
+        "location": "Bangalore, Karnataka",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-20T12:40:42Z",
+        "redirect_url": "https://www.adzuna.in/details/5972599576?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5971879440",
+        "title": "Senior Software Development Engineer- (Rust/C++/Go) Networking",
+        "company": "Zscaler",
+        "location": "India",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-19T22:33:28Z",
+        "redirect_url": "https://www.adzuna.in/details/5971879440?utm_medium=api&utm_source=f1c3f6fd"
+      }
+    ]
+  },
+  "brief": {
+    "headline": "Rust Engineer market scan: 27 listings across India after broadening beyond Bengaluru",
+    "hiring_outlook": "Competitive",
+    "executive_summary": "The search was broadened from Bengaluru to country-wide India after two retries. It returned 27 deduplicated listings, with 10 located in Bangalore, Karnataka. Recent activity includes 5 postings from the last 7 days. Rust appears in 17 listings, while hiring is concentrated: Zscaler accounts for 12. Overall confidence is low, and compensation benchmarks are unavailable.",
+    "compensation_insights": [
+      "Compensation benchmarks are withheld due to insufficient sample size: there were 0 valid role-matched salary samples, below the minimum of 3.",
+      "No salary data was reported or predicted across the 27 listings."
+    ],
+    "demand_and_hiring_signals": [
+      "The country-wide search returned 27 deduplicated listings from 38 fetched results; 11 were duplicates.",
+      "Posting recency: 5 listings were posted in the last 7 days, 1 from 8\u201314 days ago, 10 from 15\u201330 days ago, and 11 more than 30 days ago.",
+      "The remote setting was unrestricted; 1 listing was marked remote.",
+      "The listing data includes 11 full-time roles and 16 with unspecified time arrangements. Contract type was unspecified for 24 listings."
+    ],
+    "skill_and_employer_landscape": [
+      "Rust appears in 17 listings (62.96%); Agile appears in 12 (44.44%). Azure appears in 2, and TypeScript in 1.",
+      "Zscaler is the leading listed employer, with 12 listings (44.44%). Other named employers include Blackfig Tech, LTM, Scripbox, Recruit Right Solutions, JPMorganChase, Microsoft Corporation, and Elwood Technologies, each with 1 listing.",
+      "Bangalore, Karnataka is the most common listed location, with 10 postings; 8 are listed as India-wide."
+    ],
+    "caveats_and_confidence": [
+      "The effective search location is IN (Country-wide), broadened from Bengaluru after 2 retries; results should not be read as Bengaluru-only.",
+      "Overall confidence is low (score 0.343). The analytics warning reports 0 valid role-matched salary samples after filtering off-title postings and extreme ranges, below the minimum of 3.",
+      "The search requested listings no more than 30 days old, but the returned analytics include 11 listings older than 30 days.",
+      "Salary coverage is 0.0, with no reported or predicted salary samples; no compensation estimate is available."
+    ],
+    "recommended_actions": [
+      "Treat the results as an India-wide view and validate Bengaluru-specific availability separately before making location-based hiring plans.",
+      "Use the recent posting activity as a directional signal, while accounting for the low confidence and Zscaler's concentration in the listing set.",
+      "Gather role-matched compensation data from additional sources or a larger qualified sample before setting salary benchmarks."
+    ]
+  },
+  "fetch_errors": []
+}
