@@ -107,7 +107,7 @@ def test_app_run_scout_and_save_outputs(tmp_path: Path) -> None:
     assert "# Talent Market Brief:" in md_path.read_text(encoding="utf-8")
 
 def test_graph_broaden_loop_caps_at_two_retries(monkeypatch) -> None:
-    from src import nodes
+    from src.nodes import search as search_nodes
     from src.graph import build_graph
 
     calls = {"count": 0}
@@ -116,7 +116,7 @@ def test_graph_broaden_loop_caps_at_two_retries(monkeypatch) -> None:
         calls["count"] += 1
         return {"count": 0, "jobs": []}
 
-    monkeypatch.setattr(nodes, "fetch_adzuna_jobs", fake_empty_fetch)
+    monkeypatch.setattr(search_nodes, "fetch_adzuna_jobs", fake_empty_fetch)
 
     graph = build_graph()
     result = graph.invoke(
@@ -134,7 +134,7 @@ def test_graph_broaden_loop_caps_at_two_retries(monkeypatch) -> None:
 
 
 def test_graph_skips_broaden_and_reports_auth_error_on_config_error(monkeypatch) -> None:
-    from src import nodes
+    from src.nodes import search as search_nodes
     from src.graph import build_graph
     from src.tools import AdzunaConfigError
 
@@ -146,7 +146,7 @@ def test_graph_skips_broaden_and_reports_auth_error_on_config_error(monkeypatch)
             "Adzuna authentication failed (HTTP 401). Check ADZUNA_APP_ID and ADZUNA_APP_KEY."
         )
 
-    monkeypatch.setattr(nodes, "fetch_adzuna_jobs", fake_auth_fail)
+    monkeypatch.setattr(search_nodes, "fetch_adzuna_jobs", fake_auth_fail)
 
     graph = build_graph()
     result = graph.invoke(
@@ -169,6 +169,7 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
     from langchain_core.runnables import RunnableLambda
 
     from src import nodes
+    from src.nodes import _llm as llm_client
     from src.tools import search_adzuna_jobs
 
     bound_Record: dict[str, object] = {}
@@ -207,7 +208,7 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
                 )
             )
 
-    monkeypatch.setattr(nodes, "_get_llm", lambda mock_mode=False: FakeToolLLM())
+    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: FakeToolLLM())
 
     state = {
         "parsed_query": {
@@ -243,7 +244,7 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
 def test_get_fallback_llm_configuration(monkeypatch) -> None:
     from langchain_openai import ChatOpenAI
 
-    from src import nodes
+    from src.nodes import _llm as llm_client
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
     monkeypatch.delenv("OPENAI_FALLBACK_MODEL", raising=False)
@@ -252,23 +253,23 @@ def test_get_fallback_llm_configuration(monkeypatch) -> None:
     monkeypatch.delenv("OPENAI_FALLBACK_BASE_URL", raising=False)
 
     primary_custom = ChatOpenAI(model="gpt-6-luna")
-    fb_default = nodes._get_fallback_llm(primary_custom, mock_mode=False)
+    fb_default = llm_client._get_fallback_llm(primary_custom, mock_mode=False)
     assert fb_default is not None
     assert fb_default.model_name == "gpt-4o-mini"
 
     primary_mini = ChatOpenAI(model="gpt-4o-mini")
-    fb_mini = nodes._get_fallback_llm(primary_mini, mock_mode=False)
+    fb_mini = llm_client._get_fallback_llm(primary_mini, mock_mode=False)
     assert fb_mini is not None
     assert fb_mini.model_name == "gpt-4o"
 
     monkeypatch.setenv("OPENAI_FALLBACK_MODEL", "none")
-    assert nodes._get_fallback_llm(primary_custom, mock_mode=False) is None
+    assert llm_client._get_fallback_llm(primary_custom, mock_mode=False) is None
 
     monkeypatch.setenv("OPENAI_FALLBACK_MODEL", "gpt-6-luna")
-    assert nodes._get_fallback_llm(primary_custom, mock_mode=False) is None
+    assert llm_client._get_fallback_llm(primary_custom, mock_mode=False) is None
 
     monkeypatch.setenv("OPENAI_FALLBACK_MODEL", "gpt-4o")
-    assert nodes._get_fallback_llm(primary_custom, mock_mode=True) is None
+    assert llm_client._get_fallback_llm(primary_custom, mock_mode=True) is None
 
 
 class _ScriptedFakeLLM:
@@ -307,6 +308,7 @@ class _ScriptedFakeLLM:
 
 def test_llm_retry_recovers_from_malformed_structured_output(monkeypatch) -> None:
     from src import nodes
+    from src.nodes import _llm as llm_client
     from src.state import ParsedQuery
 
     valid_parsed = ParsedQuery(
@@ -319,8 +321,8 @@ def test_llm_retry_recovers_from_malformed_structured_output(monkeypatch) -> Non
     primary = _ScriptedFakeLLM("fake-primary", structured_outcomes=[None, valid_parsed])
     fallback = _ScriptedFakeLLM("fake-fallback")
 
-    monkeypatch.setattr(nodes, "_get_llm", lambda mock_mode=False: primary)
-    monkeypatch.setattr(nodes, "_get_fallback_llm", lambda _p, mock_mode=False: fallback)
+    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: primary)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p, mock_mode=False: fallback)
 
     out = nodes.intake_node({"raw_query": "Data Engineer in Bengaluru", "mock_mode": False})
     assert primary.structured_calls == 2
@@ -334,6 +336,7 @@ def test_llm_falls_back_to_secondary_model_across_intake_plan_and_brief(monkeypa
 
     from src import nodes
     from src.analytics import run_market_analytics
+    from src.nodes import _llm as llm_client
     from src.state import MarketBrief, ParsedQuery
 
     valid_parsed = ParsedQuery(
@@ -386,8 +389,8 @@ def test_llm_falls_back_to_secondary_model_across_intake_plan_and_brief(monkeypa
         tool_outcomes=[valid_tool_msg],
     )
 
-    monkeypatch.setattr(nodes, "_get_llm", lambda mock_mode=False: primary)
-    monkeypatch.setattr(nodes, "_get_fallback_llm", lambda _p, mock_mode=False: fallback)
+    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: primary)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p, mock_mode=False: fallback)
 
     intake_out = nodes.intake_node({"raw_query": "Backend Engineer in Bengaluru", "mock_mode": False})
     assert primary.structured_calls == 2
@@ -441,6 +444,7 @@ def test_llm_non_retryable_error_fails_fast_and_dual_failure_falls_back_determin
     from openai import NotFoundError
 
     from src import nodes
+    from src.nodes import _llm as llm_client
     from src.state import ParsedQuery
 
     resp = httpx.Response(status_code=404, request=httpx.Request("POST", "https://api.openai.com/v1/chat"))
@@ -455,8 +459,8 @@ def test_llm_non_retryable_error_fails_fast_and_dual_failure_falls_back_determin
     primary_fast_fail = _ScriptedFakeLLM("missing-model", structured_outcomes=[not_found_err])
     fallback_ok = _ScriptedFakeLLM("backup-model", structured_outcomes=[valid_parsed])
 
-    monkeypatch.setattr(nodes, "_get_llm", lambda mock_mode=False: primary_fast_fail)
-    monkeypatch.setattr(nodes, "_get_fallback_llm", lambda _p, mock_mode=False: fallback_ok)
+    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: primary_fast_fail)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p, mock_mode=False: fallback_ok)
 
     out_fast = nodes.intake_node({"raw_query": "Platform Engineer in Austin, TX", "mock_mode": False})
     assert primary_fast_fail.structured_calls == 1
@@ -467,8 +471,8 @@ def test_llm_non_retryable_error_fails_fast_and_dual_failure_falls_back_determin
     primary_bad = _ScriptedFakeLLM("bad-1", structured_outcomes=[ValueError("bad1"), ValueError("bad2")])
     fallback_bad = _ScriptedFakeLLM("bad-2", structured_outcomes=[ValueError("bad3"), ValueError("bad4")])
 
-    monkeypatch.setattr(nodes, "_get_llm", lambda mock_mode=False: primary_bad)
-    monkeypatch.setattr(nodes, "_get_fallback_llm", lambda _p, mock_mode=False: fallback_bad)
+    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: primary_bad)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p, mock_mode=False: fallback_bad)
 
     out_det = nodes.intake_node({"raw_query": "Platform Engineer in Austin, TX", "mock_mode": False})
     assert primary_bad.structured_calls == 2
@@ -478,7 +482,7 @@ def test_llm_non_retryable_error_fails_fast_and_dual_failure_falls_back_determin
 
 
 def test_domain_guard_rejects_off_topic_inputs_without_fetching_jobs(monkeypatch) -> None:
-    from src import nodes
+    from src.nodes import search as search_nodes
 
     fetch_calls = {"count": 0}
 
@@ -486,7 +490,7 @@ def test_domain_guard_rejects_off_topic_inputs_without_fetching_jobs(monkeypatch
         fetch_calls["count"] += 1
         raise AssertionError("fetch_adzuna_jobs must not be called for out-of-scope inputs")
 
-    monkeypatch.setattr(nodes, "fetch_adzuna_jobs", _fail_if_called)
+    monkeypatch.setattr(search_nodes, "fetch_adzuna_jobs", _fail_if_called)
 
     graph = build_graph(checkpointer=InMemorySaver())
 

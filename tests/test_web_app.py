@@ -138,10 +138,10 @@ def test_web_app_clarify_interrupt_pauses_and_resumes_same_thread() -> None:
 
 
 def test_web_app_broaden_retry_events_and_banner_data(monkeypatch) -> None:
-    from src import nodes
+    from src.nodes import search as search_nodes
 
     monkeypatch.setattr(
-        nodes,
+        search_nodes,
         "fetch_adzuna_jobs",
         lambda **kwargs: {"count": 0, "jobs": []},
     )
@@ -171,10 +171,10 @@ def test_web_app_broaden_retry_events_and_banner_data(monkeypatch) -> None:
 
 
 def test_web_app_domain_guard_rejects_off_topic_without_fetch(monkeypatch) -> None:
-    from src import nodes
+    from src.nodes import search as search_nodes
 
     monkeypatch.setattr(
-        nodes,
+        search_nodes,
         "fetch_adzuna_jobs",
         lambda **_kwargs: (_ for _ in ()).throw(AssertionError("should not fetch")),
     )
