@@ -1,0 +1,307 @@
+{
+  "generated_at": "2026-12-12T10:30:04.216326+00:00",
+  "mode": "live",
+  "raw_query": "Engineer in India",
+  "user_clarification": "ai engineer in bengaluru",
+  "retry_count": 0,
+  "parsed_query": {
+    "role": "AI Engineer",
+    "keywords": [],
+    "location": "Bengaluru",
+    "country": "in",
+    "remote_only": false,
+    "seniority": "unspecified",
+    "employment_type": "unspecified",
+    "max_days_old": 30,
+    "results_per_query": 20,
+    "ambiguity_reasons": []
+  },
+  "search_plan": {
+    "rationale": "Search for AI Engineer roles in Bengaluru, then fetch page 2 of the same search to add depth while keeping results local.",
+    "queries": [
+      {
+        "label": "AI Engineer \u2014 page 1",
+        "country": "in",
+        "what": "AI Engineer",
+        "where": "Bengaluru",
+        "results_per_page": 20,
+        "max_days_old": 30,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 1
+      },
+      {
+        "label": "AI Engineer \u2014 page 2",
+        "country": "in",
+        "what": "AI Engineer",
+        "where": "Bengaluru",
+        "results_per_page": 20,
+        "max_days_old": 30,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 2
+      }
+    ]
+  },
+  "analytics": {
+    "salary": {
+      "currency": "INR",
+      "reported_count": 3,
+      "predicted_count": 0,
+      "total_with_salary": 3,
+      "missing_count": 35,
+      "coverage_ratio": 0.0789,
+      "min": 2000000.0,
+      "p10": 2060000.0,
+      "p25": 2150000.0,
+      "median": 2300000.0,
+      "mean": 2266666.67,
+      "p75": 2400000.0,
+      "p90": 2460000.0,
+      "max": 2500000.0,
+      "iqr": 250000.0,
+      "reported_median": 2300000.0
+    },
+    "volume": {
+      "total_api_count": 1441,
+      "fetched_count": 40,
+      "deduped_count": 38,
+      "duplicate_count": 2,
+      "duplicate_rate": 0.05,
+      "remote_count": 0,
+      "remote_share": 0.0,
+      "recency_7d": 9,
+      "recency_14d": 11,
+      "recency_30d_plus": 18,
+      "contract_time_breakdown": {
+        "full_time": 16,
+        "unspecified": 22
+      },
+      "contract_type_breakdown": {
+        "unspecified": 34,
+        "permanent": 1,
+        "contract": 3
+      },
+      "top_companies": [
+        {
+          "name": "BSR & Co",
+          "count": 3,
+          "share": 0.0789
+        },
+        {
+          "name": "Officeworks",
+          "count": 2,
+          "share": 0.0526
+        },
+        {
+          "name": "Skylark Drones",
+          "count": 1,
+          "share": 0.0263
+        },
+        {
+          "name": "Karya",
+          "count": 1,
+          "share": 0.0263
+        },
+        {
+          "name": "Weekday AI",
+          "count": 1,
+          "share": 0.0263
+        },
+        {
+          "name": "JoVE",
+          "count": 1,
+          "share": 0.0263
+        },
+        {
+          "name": "Gemba Concepts",
+          "count": 1,
+          "share": 0.0263
+        },
+        {
+          "name": "Lexapar",
+          "count": 1,
+          "share": 0.0263
+        }
+      ],
+      "top_locations": [
+        {
+          "name": "Bangalore, Karnataka",
+          "count": 36,
+          "share": 0.9474
+        },
+        {
+          "name": "Cahmrajendrapet, Bangalore",
+          "count": 1,
+          "share": 0.0263
+        },
+        {
+          "name": "Seshadripuram, Bangalore",
+          "count": 1,
+          "share": 0.0263
+        }
+      ],
+      "top_categories": [
+        {
+          "name": "IT Jobs",
+          "count": 35,
+          "share": 0.9211
+        },
+        {
+          "name": "Engineering Jobs",
+          "count": 2,
+          "share": 0.0526
+        },
+        {
+          "name": "Scientific & QA Jobs",
+          "count": 1,
+          "share": 0.0263
+        }
+      ],
+      "top_skills": [
+        {
+          "name": "LLM / GenAI",
+          "count": 14,
+          "share": 0.3684
+        },
+        {
+          "name": "RAG",
+          "count": 5,
+          "share": 0.1316
+        },
+        {
+          "name": "Python",
+          "count": 4,
+          "share": 0.1053
+        },
+        {
+          "name": "LangGraph / LangChain",
+          "count": 2,
+          "share": 0.0526
+        },
+        {
+          "name": "Azure",
+          "count": 2,
+          "share": 0.0526
+        },
+        {
+          "name": "React",
+          "count": 1,
+          "share": 0.0263
+        }
+      ]
+    },
+    "confidence": {
+      "score": 0.483,
+      "level": "medium",
+      "factors": {
+        "sample_size": 0.76,
+        "salary_coverage": 0.113,
+        "reported_salary_ratio": 1.0,
+        "employer_disclosure_rate": 0.079,
+        "fetch_health": 1.0
+      },
+      "warnings": [
+        "Low total salary coverage (8%); compensation bands may skew."
+      ]
+    },
+    "sample_postings": [
+      {
+        "id": "5994718843",
+        "title": "AI Engineer- FDE",
+        "company": "AuxoAI",
+        "location": "Cahmrajendrapet, Bangalore",
+        "salary_min": 2500000.0,
+        "salary_max": 2500000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-08T20:54:34Z",
+        "redirect_url": "https://www.adzuna.in/details/5994718843?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5980718365",
+        "title": "Generative AI Engineer",
+        "company": "TrueBlue",
+        "location": "Bangalore, Karnataka",
+        "salary_min": 1100000.0,
+        "salary_max": 3500000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-27T18:37:55Z",
+        "redirect_url": "https://www.adzuna.in/details/5980718365?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5978315231",
+        "title": "AI Engineer",
+        "company": "Gemba Concepts",
+        "location": "Bangalore, Karnataka",
+        "salary_min": 1500000.0,
+        "salary_max": 2500000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-25T18:37:17Z",
+        "redirect_url": "https://www.adzuna.in/details/5978315231?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "6000813659",
+        "title": "AI Engineer II",
+        "company": "American Express",
+        "location": "Bangalore, Karnataka",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-12T12:47:28Z",
+        "redirect_url": "https://www.adzuna.in/details/6000813659?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "6000805279",
+        "title": "Modernization AI Engineer",
+        "company": "Kyndryl",
+        "location": "Bangalore, Karnataka",
+        "salary_min": null,
+        "salary_max": null,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-12T12:46:17Z",
+        "redirect_url": "https://www.adzuna.in/details/6000805279?utm_medium=api&utm_source=f1c3f6fd"
+      }
+    ]
+  },
+  "brief": {
+    "headline": "AI Engineer hiring in Bengaluru: active demand, with compensation visibility limited",
+    "hiring_outlook": "Competitive",
+    "executive_summary": "The search returned 38 deduplicated listings from 40 fetched postings, with 9 posted in the last 7 days. The available signals point to active hiring, particularly around LLM / GenAI and RAG. Compensation data is sparse: only 3 listings reported salary, so the figures are indicative rather than representative.",
+    "compensation_insights": [
+      "The reported salary median is \u20b92,300,000; the reported range is \u20b92,000,000\u2013\u20b92,500,000, based on 3 listings.",
+      "Salary was missing from 35 listings. The reported figures do not specify a pay period.",
+      "No salaries were predicted; all 3 salary records were reported."
+    ],
+    "demand_and_hiring_signals": [
+      "There were 38 deduplicated listings after 2 duplicates were removed from 40 fetched postings.",
+      "The feed records 9 postings in the last 7 days and 11 in the 14-day recency measure.",
+      "Of the 38 listings, 16 were marked full-time and 22 had unspecified time arrangements. Contract type was unspecified for 34 listings; 1 was permanent and 3 were contract.",
+      "The search was not restricted to remote roles. No remote listings were present in the returned sample."
+    ],
+    "skill_and_employer_landscape": [
+      "LLM / GenAI was the most frequently tagged skill, appearing in 14 listings; RAG appeared in 5 and Python in 4.",
+      "LangGraph / LangChain and Azure each appeared in 2 listings; React appeared in 1.",
+      "BSR & Co had 3 listings and Officeworks had 2. Skylark Drones, Karya, Weekday AI, JoVE, Gemba Concepts, and Lexapar each had 1.",
+      "36 of the 38 listings were located in Bangalore, Karnataka; the remaining listings were in two other Bangalore-area locations."
+    ],
+    "caveats_and_confidence": [
+      "Overall confidence is rated medium, with a confidence score of 0.483.",
+      "Salary coverage is low: 3 of 38 listings reported salary. As the analytics warning notes, compensation bands may skew.",
+      "The API count was 1,441, but the analysis is based on 40 fetched postings and 38 deduplicated listings.",
+      "No broadened-search retries were recorded (retry count: 0)."
+    ],
+    "recommended_actions": [
+      "Prioritize candidates with LLM / GenAI and RAG experience, while treating the observed skill counts as signals from this listing sample rather than a complete market inventory.",
+      "Use \u20b92,300,000 as a limited-sample reported median, not as a definitive market benchmark; validate compensation directly with employers.",
+      "Review role-specific requirements and work arrangements in each posting, since seniority and employment type were unspecified in the search and many listings did not disclose contract details."
+    ]
+  },
+  "fetch_errors": []
+}

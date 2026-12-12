@@ -1,0 +1,356 @@
+{
+  "generated_at": "2026-12-12T10:23:54.552562+00:00",
+  "mode": "live",
+  "raw_query": "Senior Backend Engineer in India",
+  "user_clarification": null,
+  "retry_count": 0,
+  "parsed_query": {
+    "role": "Senior Backend Engineer",
+    "keywords": [],
+    "location": null,
+    "country": "in",
+    "remote_only": false,
+    "seniority": "senior",
+    "employment_type": "unspecified",
+    "max_days_old": 30,
+    "results_per_query": 20,
+    "ambiguity_reasons": []
+  },
+  "search_plan": {
+    "rationale": "Search the exact senior backend role in India, then fetch page 2 of the same query for additional results without broadening the role.",
+    "queries": [
+      {
+        "label": "senior-backend-page-1",
+        "country": "in",
+        "what": "Senior Backend Engineer",
+        "where": null,
+        "results_per_page": 20,
+        "max_days_old": 30,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 1
+      },
+      {
+        "label": "senior-backend-page-2",
+        "country": "in",
+        "what": "Senior Backend Engineer",
+        "where": null,
+        "results_per_page": 20,
+        "max_days_old": 30,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 2
+      }
+    ]
+  },
+  "analytics": {
+    "salary": {
+      "currency": "INR",
+      "reported_count": 10,
+      "predicted_count": 0,
+      "total_with_salary": 10,
+      "missing_count": 30,
+      "coverage_ratio": 0.25,
+      "min": 240000.0,
+      "p10": 654000.0,
+      "p25": 1643750.0,
+      "median": 2275000.0,
+      "mean": 2281500.0,
+      "p75": 2825000.0,
+      "p90": 4115000.0,
+      "max": 4250000.0,
+      "iqr": 1181250.0,
+      "reported_median": 2275000.0
+    },
+    "volume": {
+      "total_api_count": 115,
+      "fetched_count": 40,
+      "deduped_count": 40,
+      "duplicate_count": 0,
+      "duplicate_rate": 0.0,
+      "remote_count": 5,
+      "remote_share": 0.125,
+      "recency_7d": 10,
+      "recency_14d": 11,
+      "recency_30d_plus": 19,
+      "contract_time_breakdown": {
+        "unspecified": 9,
+        "full_time": 31
+      },
+      "contract_type_breakdown": {
+        "contract": 2,
+        "permanent": 5,
+        "unspecified": 33
+      },
+      "top_companies": [
+        {
+          "name": "Evnek Technologies Pvt Ltd",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "ZOCAAI Technologies Private Limited",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "Check Point Software Technologies",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "Eltropy",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "Kathreftis AI Pvt. Ltd.",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "Talent Potential Consulting",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "Scripbox",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "LinkedUp Career Solutions",
+          "count": 1,
+          "share": 0.025
+        }
+      ],
+      "top_locations": [
+        {
+          "name": "Bangalore, Karnataka",
+          "count": 14,
+          "share": 0.35
+        },
+        {
+          "name": "India",
+          "count": 11,
+          "share": 0.275
+        },
+        {
+          "name": "Hyderabad, Telangana",
+          "count": 3,
+          "share": 0.075
+        },
+        {
+          "name": "Pune, Maharashtra",
+          "count": 2,
+          "share": 0.05
+        },
+        {
+          "name": "Chennai, Tamil Nadu",
+          "count": 2,
+          "share": 0.05
+        },
+        {
+          "name": "Kenchanahalli, Bangalore",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "Noida, Ghaziabad",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "New Delhi, Delhi",
+          "count": 1,
+          "share": 0.025
+        }
+      ],
+      "top_categories": [
+        {
+          "name": "IT Jobs",
+          "count": 28,
+          "share": 0.7
+        },
+        {
+          "name": "Engineering Jobs",
+          "count": 12,
+          "share": 0.3
+        }
+      ],
+      "top_skills": [
+        {
+          "name": "Java",
+          "count": 10,
+          "share": 0.25
+        },
+        {
+          "name": "Python",
+          "count": 7,
+          "share": 0.175
+        },
+        {
+          "name": "Go",
+          "count": 3,
+          "share": 0.075
+        },
+        {
+          "name": "Kubernetes",
+          "count": 3,
+          "share": 0.075
+        },
+        {
+          "name": "AWS",
+          "count": 2,
+          "share": 0.05
+        },
+        {
+          "name": "FastAPI",
+          "count": 2,
+          "share": 0.05
+        },
+        {
+          "name": "PostgreSQL",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "Docker",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "GCP",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "LLM / GenAI",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "Kafka",
+          "count": 1,
+          "share": 0.025
+        },
+        {
+          "name": "SQL",
+          "count": 1,
+          "share": 0.025
+        }
+      ]
+    },
+    "confidence": {
+      "score": 0.589,
+      "level": "medium",
+      "factors": {
+        "sample_size": 0.8,
+        "salary_coverage": 0.357,
+        "reported_salary_ratio": 1.0,
+        "employer_disclosure_rate": 0.25,
+        "fetch_health": 1.0
+      },
+      "warnings": [
+        "Low total salary coverage (25%); compensation bands may skew."
+      ]
+    },
+    "sample_postings": [
+      {
+        "id": "5997996421",
+        "title": "Senior Backend Engineer",
+        "company": "Scripbox",
+        "location": "Richmond Town, Bangalore",
+        "salary_min": 1100000.0,
+        "salary_max": 1800000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-10T20:50:03Z",
+        "redirect_url": "https://www.adzuna.in/details/5997996421?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5997996279",
+        "title": "Senior Backend Engineer",
+        "company": "Kathreftis AI Pvt. Ltd.",
+        "location": "Noida, Ghaziabad",
+        "salary_min": 1800000.0,
+        "salary_max": 2800000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-10T20:50:02Z",
+        "redirect_url": "https://www.adzuna.in/details/5997996279?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5997996278",
+        "title": "Senior Backend Engineer",
+        "company": "Talent Potential Consulting",
+        "location": "New Delhi, Delhi",
+        "salary_min": 1800000.0,
+        "salary_max": 2800000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-10T20:50:02Z",
+        "redirect_url": "https://www.adzuna.in/details/5997996278?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5984679574",
+        "title": "Senior Backend Engineer",
+        "company": "Stantech AI",
+        "location": "India",
+        "salary_min": 2400000.0,
+        "salary_max": 3600000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-01T18:45:21Z",
+        "redirect_url": "https://www.adzuna.in/details/5984679574?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5984679636",
+        "title": "Senior Backend Engineer - Java",
+        "company": "Cheerio AI",
+        "location": "Bangalore, Karnataka",
+        "salary_min": 3200000.0,
+        "salary_max": 5000000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-01T18:45:21Z",
+        "redirect_url": "https://www.adzuna.in/details/5984679636?utm_medium=api&utm_source=f1c3f6fd"
+      }
+    ]
+  },
+  "brief": {
+    "headline": "Senior Backend Engineer hiring in India: competitive market with limited salary disclosure",
+    "hiring_outlook": "Competitive",
+    "executive_summary": "The search returned 115 total API listings, with 40 fetched and deduplicated listings. Hiring activity is recent, with 10 postings in the last 7 days. The sample spans multiple Indian locations, led by Bangalore. Salary data is available for only 10 of the 40 fetched listings, so compensation insights should be treated cautiously.",
+    "compensation_insights": [
+      "Among the 10 listings with reported salaries, the median is \u20b92,275,000 and the mean is \u20b92,281,500.",
+      "The reported salary range is \u20b9240,000\u2013\u20b94,250,000; the interquartile range is \u20b91,181,250.",
+      "Salary coverage is 25%: 10 listings reported salary and 30 did not."
+    ],
+    "demand_and_hiring_signals": [
+      "The search found 115 total API listings; 40 were fetched, with 0 duplicates.",
+      "There were 10 postings in the last 7 days and 11 in the last 14 days.",
+      "Of the fetched listings, 31 were classified as full-time and 9 had unspecified contract time."
+    ],
+    "skill_and_employer_landscape": [
+      "Java was the most frequently listed skill (10 listings), followed by Python (7), then Go and Kubernetes (3 each).",
+      "Bangalore, Karnataka was the leading listed location (14), followed by India (11) and Hyderabad, Telangana (3). The search specified India but no city.",
+      "The employer landscape is dispersed: each of the eight named top companies accounts for 1 listing."
+    ],
+    "caveats_and_confidence": [
+      "Overall confidence is medium (score 0.589).",
+      "The analytics warn that total salary coverage is low (25%), so compensation bands may skew.",
+      "No salary estimates were predicted; all 10 salary figures included in the analytics were reported.",
+      "No broadened-search retries were made (retry count 0).",
+      "Remote-only was not specified as a search restriction; 5 listings were marked remote."
+    ],
+    "recommended_actions": [
+      "Use the reported median and range as directional benchmarks, and validate compensation directly because 30 of 40 fetched listings lack salary data.",
+      "Prioritize outreach around Java and Python experience, the most frequently listed skills in this sample.",
+      "For a more location-specific view, rerun the search with a target city; the current search covers India without a city filter."
+    ]
+  },
+  "fetch_errors": []
+}
