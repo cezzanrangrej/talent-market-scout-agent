@@ -172,9 +172,9 @@ def test_confidence_scoring_zero_small_and_high_samples() -> None:
             salary_max=170000 + i * 500,
             salary_is_predicted=False,
         )
-        for i in range(30)
+        for i in range(50)
     ]
-    high = run_market_analytics(large_jobs, total_api_count=120, fetched_count=30, country="us")
+    high = run_market_analytics(large_jobs, total_api_count=120, fetched_count=50, country="us")
     assert high.confidence.level == "high"
     assert high.confidence.score >= 0.9
     assert high.confidence.warnings == []
@@ -187,3 +187,30 @@ def test_extract_skills_from_text_matches_cleanly() -> None:
     assert "Kubernetes" in skills
     assert "LLM / GenAI" in skills
     assert "PostgreSQL" in skills
+
+def test_confidence_capped_when_predicted_salaries_dominate() -> None:
+    predicted_heavy_jobs = [
+        JobPosting(
+            id=str(i),
+            title="ML Engineer",
+            company=f"Co {i}",
+            location="Austin, TX",
+            salary_min=120000,
+            salary_max=140000,
+            salary_is_predicted=(i != 0),
+        )
+        for i in range(30)
+    ]
+    result = run_market_analytics(predicted_heavy_jobs, total_api_count=200, fetched_count=30, country="us")
+    assert result.confidence.level == "medium"
+    assert result.confidence.score <= 0.69
+    assert any("Adzuna-predicted" in w for w in result.confidence.warnings)
+
+
+def test_go_skill_does_not_match_plain_english_go() -> None:
+    from src.analytics import extract_skills_from_text
+
+    skills = extract_skills_from_text("Own go-to-market product strategy and Agile roadmap.")
+    assert "Product Strategy" in skills
+    assert "Go" not in skills
+    assert "Go" in extract_skills_from_text("Build backend services using Go programming and Kubernetes.")

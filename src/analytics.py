@@ -23,7 +23,7 @@ SKILL_PATTERNS: tuple[tuple[str, str], ...] = (
     ("Python", r"\bpython\b"),
     ("TypeScript", r"\btypescript\b"),
     ("JavaScript", r"\bjavascript\b"),
-    ("Go", r"\bgolang\b|\bgo\b"),
+    ("Go", r"\bgolang\b|\bgo\s+(?:programming|language|developer|engineer|backend|services?)\b"),
     ("Java", r"\bjava\b"),
     ("C++", r"(?i)(?:^|\s)c\+\+(?:$|\s|,)"),
     ("Rust", r"\brust\b"),
@@ -277,31 +277,50 @@ def compute_confidence(
     warnings: list[str] = []
     errors = fetch_errors or []
 
-    # 1. Sample size factor (saturates at 30 unique postings)
-    sample_factor = min(1.0, volume.deduped_count / 30.0)
+    # 1. Sample size factor (saturates at 50 unique postings)
+    sample_factor = min(1.0, volume.deduped_count / 50.0)
     if volume.deduped_count == 0:
         warnings.append("Zero matching postings found; check role keywords or widen location.")
-    elif volume.deduped_count < 10:
+    elif volume.deduped_count < 15:
         warnings.append(
             f"Small sample size ({volume.deduped_count} unique postings); percentiles may be volatile."
         )
 
-    # 2. Salary coverage factor
+    # 2. Total salary coverage (includes Adzuna estimates)
     coverage_factor = min(1.0, salary.coverage_ratio / 0.7) if salary.coverage_ratio > 0 else 0.0
     if volume.deduped_count > 0 and salary.coverage_ratio < 0.4:
         warnings.append(
-            f"Low salary disclosure rate ({salary.coverage_ratio:.0%}); compensation bands may skew."
+            f"Low total salary coverage ({salary.coverage_ratio:.0%}); compensation bands may skew."
         )
 
-    # 3. Reported (non-predicted) salary quality factor
+    # 3. Employer-reported (non-predicted) salary quality factor
+    employer_disclosure_rate = (
+        salary.reported_count / volume.deduped_count if volume.deduped_count > 0 else 0.0
+    )
     if salary.total_with_salary > 0:
         reported_ratio = salary.reported_count / salary.total_with_salary
         if reported_ratio < 0.5:
             warnings.append(
-                f"{salary.predicted_count}/{salary.total_with_salary} salary figures are Adzuna-predicted estimates."
+                f"{salary.predicted_count}/{salary.total_with_salary} salary figures are Adzuna-predicted "
+                f"estimates (employer pay disclosure: {employer_disclosure_rate:.1%})."
             )
     else:
         reported_ratio = 0.0
+
+    # Flag material divergence between employer-reported and predicted-inclusive medians
+    if (
+        salary.reported_median is not None
+        and salary.median is not None
+        and salary.median > 0
+        and salary.reported_count >= 3
+    ):
+        pct_gap = abs(salary.reported_median - salary.median) / salary.median
+        if pct_gap >= 0.15:
+            warnings.append(
+                f"Reported-only median ({salary.currency} {salary.reported_median:,.0f}) diverges "
+                f"{pct_gap:.0%} from overall median ({salary.currency} {salary.median:,.0f}); "
+                "Adzuna estimates may skew true employer bands."
+            )
 
     # 4. Fetch reliability factor
     fetch_health = max(0.0, 1.0 - 0.25 * len(errors))
@@ -312,11 +331,14 @@ def compute_confidence(
         score = 0.0
     else:
         raw_score = (
-            0.40 * sample_factor
-            + 0.30 * coverage_factor
-            + 0.20 * reported_ratio
+            0.45 * sample_factor
+            + 0.15 * coverage_factor
+            + 0.30 * employer_disclosure_rate
             + 0.10 * fetch_health
         )
+        # Guardrail: never report HIGH when employer-reported pay is sparse or sample is small
+        if employer_disclosure_rate < 0.30 or volume.deduped_count < 20:
+            raw_score = min(raw_score, 0.69)
         score = round(max(0.0, min(1.0, raw_score)), 3)
 
     if score >= 0.72:
@@ -333,6 +355,7 @@ def compute_confidence(
             "sample_size": round(sample_factor, 3),
             "salary_coverage": round(coverage_factor, 3),
             "reported_salary_ratio": round(reported_ratio, 3),
+            "employer_disclosure_rate": round(employer_disclosure_rate, 3),
             "fetch_health": round(fetch_health, 3),
         },
         warnings=warnings,
