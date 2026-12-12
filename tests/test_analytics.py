@@ -67,7 +67,7 @@ def test_compute_salary_stats_empty_and_mixed_predicted() -> None:
     assert stats.min == 110000.0
     assert stats.median == 150000.0
     assert stats.max == 190000.0
-    assert stats.reported_median == 130000.0
+    assert stats.reported_median is None
     assert stats.iqr == pytest.approx(40000.0)
 
 
@@ -102,7 +102,7 @@ def test_volume_metrics_recency_skills_and_dedupe_rate() -> None:
             company="Acme AI",
             location="Austin, TX",
             is_remote=False,
-            created=(ref - timedelta(days=25)).isoformat(),
+            created=(ref - timedelta(days=35)).isoformat(),
             description="Work with PyTorch and AWS.",
         ),
     ]
@@ -214,3 +214,152 @@ def test_go_skill_does_not_match_plain_english_go() -> None:
     assert "Product Strategy" in skills
     assert "Go" not in skills
     assert "Go" in extract_skills_from_text("Build backend services using Go programming and Kubernetes.")
+
+
+def test_salary_guardrails_outlier_off_title_and_min_sample() -> None:
+    outlier = JobPosting(
+        id="outlier",
+        title="Rust Engineer",
+        salary_min=100000.0,
+        salary_max=3500000.0,
+        salary_is_predicted=False,
+    )
+    assert extract_salary_midpoint(outlier) is None
+
+    jobs = [
+        outlier,
+        JobPosting(
+            id="off-title",
+            title="Senior Backend Engineer",
+            salary_min=150000.0,
+            salary_max=200000.0,
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id="rust-1",
+            title="Senior Rust Engineer",
+            salary_min=140000.0,
+            salary_max=180000.0,
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id="rust-2",
+            title="Rust Systems Engineer",
+            salary_min=160000.0,
+            salary_max=210000.0,
+            salary_is_predicted=False,
+        ),
+    ]
+    stats = compute_salary_stats(jobs, currency="INR", target_role="Rust Engineer")
+    assert stats.total_with_salary == 2
+    assert stats.missing_count == 2
+    assert stats.median is None
+    assert stats.p10 is None
+    assert stats.p25 is None
+    assert stats.p75 is None
+    assert stats.p90 is None
+    assert stats.mean is None
+    assert stats.iqr is None
+    assert stats.reported_median is None
+    assert stats.min == 160000.0
+    assert stats.max == 185000.0
+
+
+def test_volume_recency_15_to_30_days_not_in_30d_plus() -> None:
+    ref = datetime(2026, 12, 12, 12, 0, 0, tzinfo=timezone.utc)
+    jobs = [
+        JobPosting(
+            id="1",
+            title="Backend Engineer",
+            created=(ref - timedelta(days=20)).isoformat(),
+        ),
+        JobPosting(
+            id="2",
+            title="Backend Engineer",
+            created=(ref - timedelta(days=30)).isoformat(),
+        ),
+        JobPosting(
+            id="3",
+            title="Backend Engineer",
+            created=(ref - timedelta(days=35)).isoformat(),
+        ),
+    ]
+    vol = compute_volume_metrics(jobs, total_api_count=3, fetched_count=3, reference_time=ref)
+    assert vol.recency_7d == 0
+    assert vol.recency_14d == 0
+    assert vol.recency_30d_plus == 1
+
+
+
+def test_salary_guardrails_outlier_off_title_and_min_sample() -> None:
+    outlier = JobPosting(
+        id="outlier",
+        title="Rust Engineer",
+        salary_min=100000.0,
+        salary_max=3500000.0,
+        salary_is_predicted=False,
+    )
+    assert extract_salary_midpoint(outlier) is None
+
+    jobs = [
+        outlier,
+        JobPosting(
+            id="off-title",
+            title="Senior Backend Engineer",
+            salary_min=150000.0,
+            salary_max=200000.0,
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id="rust-1",
+            title="Senior Rust Engineer",
+            salary_min=140000.0,
+            salary_max=180000.0,
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id="rust-2",
+            title="Rust Systems Engineer",
+            salary_min=160000.0,
+            salary_max=210000.0,
+            salary_is_predicted=False,
+        ),
+    ]
+    stats = compute_salary_stats(jobs, currency="INR", target_role="Rust Engineer")
+    assert stats.total_with_salary == 2
+    assert stats.missing_count == 2
+    assert stats.median is None
+    assert stats.p10 is None
+    assert stats.p25 is None
+    assert stats.p75 is None
+    assert stats.p90 is None
+    assert stats.mean is None
+    assert stats.iqr is None
+    assert stats.reported_median is None
+    assert stats.min == 160000.0
+    assert stats.max == 185000.0
+
+
+def test_volume_recency_15_to_30_days_not_in_30d_plus() -> None:
+    ref = datetime(2026, 12, 12, 12, 0, 0, tzinfo=timezone.utc)
+    jobs = [
+        JobPosting(
+            id="1",
+            title="Backend Engineer",
+            created=(ref - timedelta(days=20)).isoformat(),
+        ),
+        JobPosting(
+            id="2",
+            title="Backend Engineer",
+            created=(ref - timedelta(days=30)).isoformat(),
+        ),
+        JobPosting(
+            id="3",
+            title="Backend Engineer",
+            created=(ref - timedelta(days=35)).isoformat(),
+        ),
+    ]
+    vol = compute_volume_metrics(jobs, total_api_count=3, fetched_count=3, reference_time=ref)
+    assert vol.recency_7d == 0
+    assert vol.recency_14d == 0
+    assert vol.recency_30d_plus == 1

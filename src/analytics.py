@@ -18,6 +18,52 @@ from src.state import (
 )
 from src.tools import COUNTRY_CURRENCY, normalize_country_code
 
+# Reject extreme/junk salary ranges (e.g., ₹1L–₹35L => 35x spread) and tiny samples for medians.
+MAX_SALARY_SPREAD_RATIO = 3.0
+MIN_SALARY_SAMPLE_FOR_MEDIAN = 3
+
+# Generic title words ignored when checking whether a posting matches the requested specialty.
+TITLE_GENERIC_TOKENS = {
+    "senior",
+    "sr",
+    "junior",
+    "jr",
+    "mid",
+    "staff",
+    "lead",
+    "principal",
+    "associate",
+    "intern",
+    "entry",
+    "executive",
+    "engineer",
+    "developer",
+    "manager",
+    "analyst",
+    "specialist",
+    "consultant",
+    "architect",
+    "scientist",
+    "designer",
+}
+
+ROLE_TOKEN_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "ml": ("ml", "machine learning"),
+    "machine": ("machine", "ml"),
+    "learning": ("learning", "ml"),
+    "ai": ("ai", "artificial intelligence", "genai", "llm"),
+    "swe": ("swe", "software"),
+    "software": ("software", "swe"),
+    "pm": ("pm", "product"),
+    "product": ("product", "pm"),
+    "qa": ("qa", "quality", "test", "sdet"),
+    "sre": ("sre", "site reliability", "reliability"),
+    "fe": ("fe", "frontend", "front-end"),
+    "frontend": ("frontend", "front-end", "fe"),
+    "be": ("be", "backend", "back-end"),
+    "backend": ("backend", "back-end", "be"),
+}
+
 # Curated technical, data, product, and engineering skills for deterministic extraction.
 SKILL_PATTERNS: tuple[tuple[str, str], ...] = (
     ("Python", r"\bpython\b"),
@@ -75,13 +121,35 @@ def compute_percentile(sorted_values: list[float], pct: float) -> float | None:
     return round(val, 2)
 
 
+def _title_matches_role(job_title: str, target_role: str | None) -> bool:
+    """Ensure off-title postings (e.g., Backend Engineer in a Rust search) do not skew salary stats."""
+    if not target_role or not job_title:
+        return True
+    role_tokens = [
+        t.lower()
+        for t in re.findall(r"[a-zA-Z0-9+#.]+", target_role)
+        if len(t) > 1 and t.lower() not in TITLE_GENERIC_TOKENS
+    ]
+    if not role_tokens:
+        return True
+    title_lower = job_title.lower()
+    for tok in role_tokens:
+        candidates = ROLE_TOKEN_SYNONYMS.get(tok, (tok,))
+        for cand in candidates:
+            if re.search(rf"(?<![a-z0-9]){re.escape(cand)}(?![a-z0-9])", title_lower):
+                return True
+    return False
+
+
 def extract_salary_midpoint(job: JobPosting) -> float | None:
-    """Return valid positive midpoint (or single bound) for a job posting."""
+    """Return valid positive midpoint (or single bound), rejecting extreme outlier spreads."""
     s_min = job.salary_min if (job.salary_min is not None and job.salary_min > 0) else None
     s_max = job.salary_max if (job.salary_max is not None and job.salary_max > 0) else None
     if s_min is not None and s_max is not None:
         if s_min > s_max:
             s_min, s_max = s_max, s_min
+        if (s_max / s_min) > MAX_SALARY_SPREAD_RATIO:
+            return None
         return (s_min + s_max) / 2.0
     if s_min is not None:
         return s_min
@@ -93,8 +161,9 @@ def extract_salary_midpoint(job: JobPosting) -> float | None:
 def compute_salary_stats(
     jobs: list[JobPosting],
     currency: str = "USD",
+    target_role: str | None = None,
 ) -> SalaryStats:
-    """Compute deterministic compensation statistics across deduped job postings."""
+    """Compute deterministic compensation statistics across title-relevant job postings."""
     midpoints: list[float] = []
     reported_midpoints: list[float] = []
     predicted_count = 0
@@ -102,6 +171,9 @@ def compute_salary_stats(
     missing_count = 0
 
     for job in jobs:
+        if not _title_matches_role(job.title, target_role):
+            missing_count += 1
+            continue
         midpoint = extract_salary_midpoint(job)
         if midpoint is None:
             missing_count += 1
@@ -130,8 +202,9 @@ def compute_salary_stats(
     midpoints.sort()
     reported_midpoints.sort()
 
-    p25 = compute_percentile(midpoints, 25)
-    p75 = compute_percentile(midpoints, 75)
+    has_enough_for_median = len(midpoints) >= MIN_SALARY_SAMPLE_FOR_MEDIAN
+    p25 = compute_percentile(midpoints, 25) if has_enough_for_median else None
+    p75 = compute_percentile(midpoints, 75) if has_enough_for_median else None
     iqr = round(p75 - p25, 2) if (p25 is not None and p75 is not None) else None
 
     return SalaryStats(
@@ -142,15 +215,19 @@ def compute_salary_stats(
         missing_count=missing_count,
         coverage_ratio=coverage_ratio,
         min=round(midpoints[0], 2),
-        p10=compute_percentile(midpoints, 10),
+        p10=compute_percentile(midpoints, 10) if has_enough_for_median else None,
         p25=p25,
-        median=compute_percentile(midpoints, 50),
-        mean=round(sum(midpoints) / len(midpoints), 2),
+        median=compute_percentile(midpoints, 50) if has_enough_for_median else None,
+        mean=round(sum(midpoints) / len(midpoints), 2) if has_enough_for_median else None,
         p75=p75,
-        p90=compute_percentile(midpoints, 90),
+        p90=compute_percentile(midpoints, 90) if has_enough_for_median else None,
         max=round(midpoints[-1], 2),
         iqr=iqr,
-        reported_median=compute_percentile(reported_midpoints, 50),
+        reported_median=(
+            compute_percentile(reported_midpoints, 50)
+            if len(reported_midpoints) >= MIN_SALARY_SAMPLE_FOR_MEDIAN
+            else None
+        ),
     )
 
 
@@ -239,7 +316,7 @@ def compute_volume_metrics(
                 recency_7d += 1
             elif age_days <= 14.0:
                 recency_14d += 1
-            else:
+            elif age_days > 30.0:
                 recency_30d_plus += 1
 
         combined_text = f"{job.title} {job.description}"
@@ -286,9 +363,15 @@ def compute_confidence(
             f"Small sample size ({volume.deduped_count} unique postings); percentiles may be volatile."
         )
 
-    # 2. Total salary coverage (includes Adzuna estimates)
+    # 2. Total salary coverage (role-matched, outlier-filtered)
     coverage_factor = min(1.0, salary.coverage_ratio / 0.7) if salary.coverage_ratio > 0 else 0.0
-    if volume.deduped_count > 0 and salary.coverage_ratio < 0.4:
+    if volume.deduped_count > 0 and salary.total_with_salary < MIN_SALARY_SAMPLE_FOR_MEDIAN:
+        warnings.append(
+            f"Only {salary.total_with_salary} valid role-matched salary sample(s) after filtering "
+            f"off-title postings and extreme ranges (minimum {MIN_SALARY_SAMPLE_FOR_MEDIAN} required); "
+            "median and percentiles withheld."
+        )
+    elif volume.deduped_count > 0 and salary.coverage_ratio < 0.4:
         warnings.append(
             f"Low total salary coverage ({salary.coverage_ratio:.0%}); compensation bands may skew."
         )
@@ -312,7 +395,7 @@ def compute_confidence(
         salary.reported_median is not None
         and salary.median is not None
         and salary.median > 0
-        and salary.reported_count >= 3
+        and salary.reported_count >= MIN_SALARY_SAMPLE_FOR_MEDIAN
     ):
         pct_gap = abs(salary.reported_median - salary.median) / salary.median
         if pct_gap >= 0.15:
@@ -336,8 +419,8 @@ def compute_confidence(
             + 0.30 * employer_disclosure_rate
             + 0.10 * fetch_health
         )
-        # Guardrail: never report HIGH when employer-reported pay is sparse or sample is small
-        if employer_disclosure_rate < 0.30 or volume.deduped_count < 20:
+        # Guardrail: never report HIGH when employer-reported pay is sparse, sample is small, or median is withheld
+        if employer_disclosure_rate < 0.30 or volume.deduped_count < 20 or salary.median is None:
             raw_score = min(raw_score, 0.69)
         score = round(max(0.0, min(1.0, raw_score)), 3)
 
@@ -362,13 +445,18 @@ def compute_confidence(
     )
 
 
-def _select_sample_postings(jobs: list[JobPosting], limit: int = 5) -> list[dict[str, Any]]:
-    """Select representative postings (preferring those with reported salaries) for citations."""
+def _select_sample_postings(
+    jobs: list[JobPosting],
+    limit: int = 5,
+    target_role: str | None = None,
+) -> list[dict[str, Any]]:
+    """Select representative postings (preferring role-matched listings with valid reported salaries)."""
     ranked = sorted(
         jobs,
         key=lambda j: (
-            int((j.salary_min is not None or j.salary_max is not None) and not j.salary_is_predicted),
-            int(j.salary_min is not None or j.salary_max is not None),
+            int(_title_matches_role(j.title, target_role)),
+            int(extract_salary_midpoint(j) is not None and not j.salary_is_predicted),
+            int(extract_salary_midpoint(j) is not None),
             j.created or "",
         ),
         reverse=True,
@@ -399,6 +487,7 @@ def run_market_analytics(
     country: str = "us",
     fetch_errors: list[str] | None = None,
     reference_time: datetime | None = None,
+    target_role: str | None = None,
 ) -> MarketAnalytics:
     """Run the complete deterministic analytics pipeline over deduped job postings."""
     parsed_jobs = [
@@ -407,7 +496,7 @@ def run_market_analytics(
     norm_country = normalize_country_code(country)
     currency = COUNTRY_CURRENCY.get(norm_country, "USD")
 
-    salary = compute_salary_stats(parsed_jobs, currency=currency)
+    salary = compute_salary_stats(parsed_jobs, currency=currency, target_role=target_role)
     volume = compute_volume_metrics(
         parsed_jobs,
         total_api_count=total_api_count,
@@ -415,7 +504,7 @@ def run_market_analytics(
         reference_time=reference_time,
     )
     confidence = compute_confidence(salary, volume, fetch_errors=fetch_errors)
-    sample_postings = _select_sample_postings(parsed_jobs, limit=5)
+    sample_postings = _select_sample_postings(parsed_jobs, limit=5, target_role=target_role)
 
     return MarketAnalytics(
         salary=salary,

@@ -172,9 +172,9 @@ class MarketBrief(BaseModel):
     """Structured narrative synthesis strictly grounded in MarketAnalytics."""
 
     headline: str
-    hiring_outlook: Literal["Favourable", "Competitive", "Hard to fill"] = Field(
+    hiring_outlook: Literal["Favourable", "Competitive", "Hard to fill", "Unavailable"] = Field(
         default="Competitive",
-        description="Employer hiring difficulty rating grounded in competing listing volume, seniority, and recency.",
+        description="Overall hiring difficulty rating.",
     )
     executive_summary: str
     compensation_insights: list[str] = Field(default_factory=list)
@@ -195,6 +195,7 @@ class AgentState(TypedDict, total=False):
     clarifying_question: str | None
     parsed_query: dict[str, Any] | None
     search_plan: dict[str, Any] | None
+    effective_location: str | None
     retry_count: int
     raw_jobs: list[dict[str, Any]]
     deduped_jobs: list[dict[str, Any]]
