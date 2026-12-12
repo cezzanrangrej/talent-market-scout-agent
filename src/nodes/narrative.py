@@ -8,8 +8,8 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
+from src import llm as llm_client
 from src.analytics import MIN_SALARY_SAMPLE_FOR_MEDIAN, run_market_analytics
-from src.nodes import _llm as llm_client
 from src.state import (
     AgentState,
     ConfidenceAssessment,

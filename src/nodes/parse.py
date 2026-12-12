@@ -11,8 +11,8 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 
+from src import llm as llm_client
 from src.analytics import normalize_currency_code
-from src.nodes import _llm as llm_client
 from src.nodes.memory import (
     _extract_and_strip_currency_cue,
     _extract_user_id,

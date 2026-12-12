@@ -8,7 +8,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableLambda
 
-from src.nodes import _llm as llm_client
+from src import llm as llm_client
 from src.state import AgentState, ParsedQuery, SearchPlan, SearchQuerySpec
 from src.tools import normalize_country_code, search_adzuna_jobs
 

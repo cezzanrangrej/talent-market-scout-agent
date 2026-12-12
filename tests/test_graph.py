@@ -169,7 +169,7 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
     from langchain_core.runnables import RunnableLambda
 
     from src import nodes
-    from src.nodes import _llm as llm_client
+    from src import llm as llm_client
     from src.tools import search_adzuna_jobs
 
     bound_Record: dict[str, object] = {}
@@ -244,7 +244,7 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
 def test_get_fallback_llm_configuration(monkeypatch) -> None:
     from langchain_openai import ChatOpenAI
 
-    from src.nodes import _llm as llm_client
+    from src import llm as llm_client
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
     monkeypatch.delenv("OPENAI_FALLBACK_MODEL", raising=False)
@@ -308,7 +308,7 @@ class _ScriptedFakeLLM:
 
 def test_llm_retry_recovers_from_malformed_structured_output(monkeypatch) -> None:
     from src import nodes
-    from src.nodes import _llm as llm_client
+    from src import llm as llm_client
     from src.state import ParsedQuery
 
     valid_parsed = ParsedQuery(
@@ -336,7 +336,7 @@ def test_llm_falls_back_to_secondary_model_across_intake_plan_and_brief(monkeypa
 
     from src import nodes
     from src.analytics import run_market_analytics
-    from src.nodes import _llm as llm_client
+    from src import llm as llm_client
     from src.state import MarketBrief, ParsedQuery
 
     valid_parsed = ParsedQuery(
@@ -444,7 +444,7 @@ def test_llm_non_retryable_error_fails_fast_and_dual_failure_falls_back_determin
     from openai import NotFoundError
 
     from src import nodes
-    from src.nodes import _llm as llm_client
+    from src import llm as llm_client
     from src.state import ParsedQuery
 
     resp = httpx.Response(status_code=404, request=httpx.Request("POST", "https://api.openai.com/v1/chat"))
