@@ -8,7 +8,6 @@ from typing import Any
 from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import InMemorySaver
 
-import web_app
 from src.api import create_app
 
 
@@ -33,7 +32,6 @@ def test_web_app_serves_index_and_config(monkeypatch) -> None:
     monkeypatch.setenv("ADZUNA_DEFAULT_COUNTRY", "in")
     monkeypatch.setenv("SCOUT_MOCK_MODE", "false")
 
-    assert web_app.create_app is create_app
     client = TestClient(create_app(checkpointer=InMemorySaver()))
     home = client.get("/")
     assert home.status_code == 200
