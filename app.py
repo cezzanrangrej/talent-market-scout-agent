@@ -25,7 +25,6 @@ _DEFAULT_CLI_STORE = InMemoryStore()
 
 def run_scout(
     query: str,
-    mock_mode: bool = False,
     thread_id: str | None = None,
     user_id: str = "default",
     preferred_currency: str | None = None,
@@ -51,7 +50,6 @@ def run_scout(
     initial_state: dict[str, Any] = {
         "raw_query": query,
         "clarification_attempts": 0,
-        "mock_mode": mock_mode,
         "trace": [],
     }
 
@@ -104,11 +102,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Natural-language talent market query (e.g., 'Senior ML Engineer in Austin, TX').",
     )
     parser.add_argument(
-        "--mock",
-        action="store_true",
-        help="Run in offline mock mode without calling live OpenAI or Adzuna APIs.",
-    )
-    parser.add_argument(
         "--thread-id",
         type=str,
         default=None,
@@ -159,12 +152,10 @@ def main(argv: list[str] | None = None) -> int:
             console.print("[red]No query provided. Exiting.[/red]")
             return 1
 
-    mode_label = "MOCK (offline)" if args.mock else "LIVE (Adzuna + OpenAI/fallback)"
-    console.print(f"[dim]Running Talent Market Scout [{mode_label}]...[/dim]")
+    console.print("[dim]Running Talent Market Scout [LIVE (Adzuna + OpenAI/fallback)]...[/dim]")
 
     result = run_scout(
         query=query,
-        mock_mode=args.mock,
         thread_id=args.thread_id,
         user_id=args.user_id,
         preferred_currency=args.currency,

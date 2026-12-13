@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
@@ -11,7 +12,13 @@ from app import run_scout, save_outputs
 from src.graph import build_graph
 
 
-def test_graph_end_to_end_clear_query_mock_mode() -> None:
+@pytest.fixture(autouse=True)
+def _use_stub_adzuna(stub_adzuna_http) -> None:
+    """Stub Adzuna HTTP requests across graph integration tests."""
+    del stub_adzuna_http
+
+
+def test_graph_end_to_end_clear_query() -> None:
     graph = build_graph(checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "test-clear-1"}}
 
@@ -19,7 +26,6 @@ def test_graph_end_to_end_clear_query_mock_mode() -> None:
         {
             "raw_query": "Senior Machine Learning Engineer in Austin, TX",
             "clarification_attempts": 0,
-            "mock_mode": True,
             "trace": [],
         },
         config=config,
@@ -32,7 +38,7 @@ def test_graph_end_to_end_clear_query_mock_mode() -> None:
     assert result["analytics"]["volume"]["deduped_count"] > 0
     assert result["analytics"]["salary"]["median"] is not None
     assert "Talent Market Brief" in result["brief_markdown"]
-    assert result["brief_json"]["mode"] == "mock"
+    assert result["brief_json"]["mode"] == "live"
 
 
 def test_graph_clarification_interrupt_and_resume() -> None:
@@ -43,7 +49,6 @@ def test_graph_clarification_interrupt_and_resume() -> None:
         {
             "raw_query": "jobs in tech",
             "clarification_attempts": 0,
-            "mock_mode": True,
             "trace": [],
         },
         config=config,
@@ -75,7 +80,6 @@ def test_graph_does_not_loop_if_clarification_still_vague() -> None:
         {
             "raw_query": "hiring",
             "clarification_attempts": 0,
-            "mock_mode": True,
             "trace": [],
         },
         config=config,
@@ -92,7 +96,6 @@ def test_app_run_scout_and_save_outputs(tmp_path: Path) -> None:
     answers = iter(["Backend Engineer in Berlin, Germany"])
     result = run_scout(
         query="roles",
-        mock_mode=True,
         thread_id="cli-test-1",
         clarification_provider=lambda _q: next(answers),
     )
@@ -120,7 +123,7 @@ def test_graph_broaden_loop_caps_at_two_retries(monkeypatch) -> None:
 
     graph = build_graph()
     result = graph.invoke(
-        {"raw_query": "Senior Quantum Compiler Engineer in Austin, TX", "mock_mode": True},
+        {"raw_query": "Senior Quantum Compiler Engineer in Austin, TX"},
         config={"configurable": {"thread_id": "test-broaden-cap"}},
     )
     assert result["retry_count"] == 2
@@ -150,7 +153,7 @@ def test_graph_skips_broaden_and_reports_auth_error_on_config_error(monkeypatch)
 
     graph = build_graph()
     result = graph.invoke(
-        {"raw_query": "Backend Engineer in Bengaluru, India", "mock_mode": True},
+        {"raw_query": "Backend Engineer in Bengaluru, India"},
         config={"configurable": {"thread_id": "test-auth-fail"}},
     )
     assert calls["count"] == 1
@@ -208,7 +211,7 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
                 )
             )
 
-    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: FakeToolLLM())
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: FakeToolLLM())
 
     state = {
         "parsed_query": {
@@ -217,7 +220,6 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
             "country": "in",
             "max_days_old": 30,
         },
-        "mock_mode": False,
     }
     plan_out = nodes.plan_node(state)
 
@@ -233,7 +235,6 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
     fetch_out = nodes.fetch_node(
         {
             "search_plan": plan_out["search_plan"],
-            "mock_mode": True,
             "retry_count": 0,
         }
     )
@@ -253,23 +254,24 @@ def test_get_fallback_llm_configuration(monkeypatch) -> None:
     monkeypatch.delenv("OPENAI_FALLBACK_BASE_URL", raising=False)
 
     primary_custom = ChatOpenAI(model="gpt-6-luna")
-    fb_default = llm_client._get_fallback_llm(primary_custom, mock_mode=False)
+    fb_default = llm_client._get_fallback_llm(primary_custom)
     assert fb_default is not None
     assert fb_default.model_name == "gpt-4o-mini"
 
     primary_mini = ChatOpenAI(model="gpt-4o-mini")
-    fb_mini = llm_client._get_fallback_llm(primary_mini, mock_mode=False)
+    fb_mini = llm_client._get_fallback_llm(primary_mini)
     assert fb_mini is not None
     assert fb_mini.model_name == "gpt-4o"
 
     monkeypatch.setenv("OPENAI_FALLBACK_MODEL", "none")
-    assert llm_client._get_fallback_llm(primary_custom, mock_mode=False) is None
+    assert llm_client._get_fallback_llm(primary_custom) is None
 
     monkeypatch.setenv("OPENAI_FALLBACK_MODEL", "gpt-6-luna")
-    assert llm_client._get_fallback_llm(primary_custom, mock_mode=False) is None
+    assert llm_client._get_fallback_llm(primary_custom) is None
 
     monkeypatch.setenv("OPENAI_FALLBACK_MODEL", "gpt-4o")
-    assert llm_client._get_fallback_llm(primary_custom, mock_mode=True) is None
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert llm_client._get_fallback_llm(primary_custom) is None
 
 
 class _ScriptedFakeLLM:
@@ -321,10 +323,10 @@ def test_llm_retry_recovers_from_malformed_structured_output(monkeypatch) -> Non
     primary = _ScriptedFakeLLM("fake-primary", structured_outcomes=[None, valid_parsed])
     fallback = _ScriptedFakeLLM("fake-fallback")
 
-    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: primary)
-    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p, mock_mode=False: fallback)
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: primary)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p: fallback)
 
-    out = nodes.intake_node({"raw_query": "Data Engineer in Bengaluru", "mock_mode": False})
+    out = nodes.intake_node({"raw_query": "Data Engineer in Bengaluru"})
     assert primary.structured_calls == 2
     assert fallback.structured_calls == 0
     assert out["parsed_query"]["role"] == "Data Engineer"
@@ -389,16 +391,16 @@ def test_llm_falls_back_to_secondary_model_across_intake_plan_and_brief(monkeypa
         tool_outcomes=[valid_tool_msg],
     )
 
-    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: primary)
-    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p, mock_mode=False: fallback)
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: primary)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p: fallback)
 
-    intake_out = nodes.intake_node({"raw_query": "Backend Engineer in Bengaluru", "mock_mode": False})
+    intake_out = nodes.intake_node({"raw_query": "Backend Engineer in Bengaluru"})
     assert primary.structured_calls == 2
     assert fallback.structured_calls == 1
     assert intake_out["parsed_query"]["role"] == "Backend Engineer"
     assert "source=fallback-llm(fake-fallback)" in intake_out["trace"][0]
 
-    plan_out = nodes.plan_node({"parsed_query": valid_parsed.model_dump(), "mock_mode": False})
+    plan_out = nodes.plan_node({"parsed_query": valid_parsed.model_dump()})
     assert primary.tool_calls == 2
     assert fallback.tool_calls == 1
     assert len(plan_out["search_plan"]["queries"]) == 2
@@ -428,7 +430,6 @@ def test_llm_falls_back_to_secondary_model_across_intake_plan_and_brief(monkeypa
         {
             "parsed_query": valid_parsed.model_dump(),
             "analytics": analytics.model_dump(),
-            "mock_mode": False,
         }
     )
     assert primary.structured_calls == 4
@@ -459,10 +460,10 @@ def test_llm_non_retryable_error_fails_fast_and_dual_failure_falls_back_determin
     primary_fast_fail = _ScriptedFakeLLM("missing-model", structured_outcomes=[not_found_err])
     fallback_ok = _ScriptedFakeLLM("backup-model", structured_outcomes=[valid_parsed])
 
-    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: primary_fast_fail)
-    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p, mock_mode=False: fallback_ok)
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: primary_fast_fail)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p: fallback_ok)
 
-    out_fast = nodes.intake_node({"raw_query": "Platform Engineer in Austin, TX", "mock_mode": False})
+    out_fast = nodes.intake_node({"raw_query": "Platform Engineer in Austin, TX"})
     assert primary_fast_fail.structured_calls == 1
     assert fallback_ok.structured_calls == 1
     assert "source=fallback-llm(backup-model)" in out_fast["trace"][0]
@@ -471,10 +472,10 @@ def test_llm_non_retryable_error_fails_fast_and_dual_failure_falls_back_determin
     primary_bad = _ScriptedFakeLLM("bad-1", structured_outcomes=[ValueError("bad1"), ValueError("bad2")])
     fallback_bad = _ScriptedFakeLLM("bad-2", structured_outcomes=[ValueError("bad3"), ValueError("bad4")])
 
-    monkeypatch.setattr(llm_client, "_get_llm", lambda mock_mode=False: primary_bad)
-    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p, mock_mode=False: fallback_bad)
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: primary_bad)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p: fallback_bad)
 
-    out_det = nodes.intake_node({"raw_query": "Platform Engineer in Austin, TX", "mock_mode": False})
+    out_det = nodes.intake_node({"raw_query": "Platform Engineer in Austin, TX"})
     assert primary_bad.structured_calls == 2
     assert fallback_bad.structured_calls == 2
     assert out_det["parsed_query"]["role"] == "Platform Engineer"
@@ -499,7 +500,6 @@ def test_domain_guard_rejects_off_topic_inputs_without_fetching_jobs(monkeypatch
             {
                 "raw_query": prompt,
                 "clarification_attempts": 0,
-                "mock_mode": True,
                 "trace": [],
             },
             config={"configurable": {"thread_id": f"offtopic-{hash(prompt)}"}},
@@ -513,7 +513,7 @@ def test_domain_guard_rejects_off_topic_inputs_without_fetching_jobs(monkeypatch
     # Clarifying a vague hiring query with off-topic chitchat must ALSO reject cleanly without searching
     cfg = {"configurable": {"thread_id": "clarify-then-offtopic"}}
     paused = graph.invoke(
-        {"raw_query": "Hire developers", "clarification_attempts": 0, "mock_mode": True, "trace": []},
+        {"raw_query": "Hire developers", "clarification_attempts": 0, "trace": []},
         config=cfg,
     )
     assert "__interrupt__" in paused
@@ -532,7 +532,7 @@ def test_domain_guard_allows_legitimate_titles_with_tricky_words() -> None:
         "Tell me Python Developer salaries in India",
     ):
         result = graph.invoke(
-            {"raw_query": query, "clarification_attempts": 0, "mock_mode": True, "trace": []},
+            {"raw_query": query, "clarification_attempts": 0, "trace": []},
             config={"configurable": {"thread_id": f"valid-{hash(query)}"}},
         )
         assert not result.get("__interrupt__")
@@ -551,7 +551,6 @@ def test_langgraph_store_remembers_currency_across_threads_and_isolates_users() 
         {
             "raw_query": "Backend engineers in Bengaluru in USD",
             "clarification_attempts": 0,
-            "mock_mode": True,
             "trace": [],
         },
         config={"configurable": {"thread_id": "mem-alice-1", "user_id": "alice"}},
@@ -569,7 +568,6 @@ def test_langgraph_store_remembers_currency_across_threads_and_isolates_users() 
         {
             "raw_query": "Data engineers in Hyderabad",
             "clarification_attempts": 0,
-            "mock_mode": True,
             "trace": [],
         },
         config={"configurable": {"thread_id": "mem-alice-2", "user_id": "alice"}},
@@ -583,7 +581,6 @@ def test_langgraph_store_remembers_currency_across_threads_and_isolates_users() 
         {
             "raw_query": "Data engineers in Hyderabad",
             "clarification_attempts": 0,
-            "mock_mode": True,
             "trace": [],
         },
         config={"configurable": {"thread_id": "mem-bob-1", "user_id": "bob"}},
@@ -596,7 +593,6 @@ def test_langgraph_store_remembers_currency_across_threads_and_isolates_users() 
         {
             "raw_query": "Set my currency to EUR",
             "clarification_attempts": 0,
-            "mock_mode": True,
             "trace": [],
         },
         config={"configurable": {"thread_id": "mem-carol-1", "user_id": "carol"}},
@@ -609,7 +605,6 @@ def test_langgraph_store_remembers_currency_across_threads_and_isolates_users() 
         {
             "raw_query": "Backend engineers in Bengaluru",
             "clarification_attempts": 0,
-            "mock_mode": True,
             "trace": [],
         },
         config={"configurable": {"thread_id": "mem-carol-2", "user_id": "carol"}},
@@ -621,7 +616,6 @@ def test_langgraph_store_remembers_currency_across_threads_and_isolates_users() 
     cli_store = InMemoryStore()
     cli_out = run_scout(
         query="ML engineers in Hyderabad",
-        mock_mode=True,
         thread_id="cli-mem-1",
         user_id="cli-user",
         preferred_currency="GBP",

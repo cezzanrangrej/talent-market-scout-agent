@@ -132,16 +132,37 @@ def test_http_get_adzuna_retries_timeout_and_exhausts() -> None:
         assert mock_get.call_count == 3
 
 
-def test_fetch_adzuna_jobs_requires_keys_when_not_mock(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fetch_adzuna_jobs_requires_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ADZUNA_APP_ID", raising=False)
     monkeypatch.delenv("ADZUNA_APP_KEY", raising=False)
-    monkeypatch.setenv("SCOUT_MOCK_MODE", "false")
     with pytest.raises(AdzunaConfigError):
-        fetch_adzuna_jobs(what="Data Engineer", mock_mode=False)
+        fetch_adzuna_jobs(what="Data Engineer")
 
 
-def test_langchain_tool_works_in_mock_mode(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SCOUT_MOCK_MODE", "true")
-    result = search_adzuna_jobs.invoke({"what": "Machine Learning Engineer", "country": "us"})
-    assert result["count"] > 0
-    assert len(result["jobs"]) > 0
+def test_langchain_tool_executes_and_normalizes_adzuna_payload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ADZUNA_APP_ID", "test-app-id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "test-app-key")
+    resp_ok = MagicMock(status_code=200)
+    resp_ok.json.return_value = {
+        "count": 12,
+        "results": [
+            {
+                "id": "adz-1",
+                "title": "Machine Learning Engineer",
+                "company": {"display_name": "Northstar AI"},
+                "location": {"display_name": "Austin, TX"},
+                "salary_min": 140000,
+                "salary_max": 180000,
+                "salary_is_predicted": "0",
+                "description": "Python and PyTorch in production.",
+            }
+        ],
+    }
+    with patch("src.adzuna.requests.get", return_value=resp_ok) as mock_get:
+        result = search_adzuna_jobs.invoke({"what": "Machine Learning Engineer", "country": "us"})
+    assert mock_get.call_count == 1
+    assert result["count"] == 12
+    assert len(result["jobs"]) == 1
+    assert result["jobs"][0]["title"] == "Machine Learning Engineer"

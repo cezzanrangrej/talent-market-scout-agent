@@ -36,7 +36,6 @@ US_STATE_NAMES = {
 def fetch_node(state: AgentState) -> dict[str, Any]:
     """Execute planned Adzuna queries via search_adzuna_jobs @tool with retry and cumulative deduplication."""
     plan = SearchPlan.model_validate(state.get("search_plan") or {})
-    mock_mode = bool(state.get("mock_mode", False))
     retry_count = int(state.get("retry_count") or 0)
 
     # Preserve previously fetched jobs/errors across broaden retries
@@ -60,7 +59,6 @@ def fetch_node(state: AgentState) -> dict[str, Any]:
                         "permanent": spec.permanent,
                         "contract": spec.contract,
                         "source_query": spec.label,
-                        "mock_mode": mock_mode,
                     }
                 )
             else:
@@ -75,7 +73,6 @@ def fetch_node(state: AgentState) -> dict[str, Any]:
                     permanent=spec.permanent,
                     contract=spec.contract,
                     source_query=spec.label,
-                    mock_mode=mock_mode,
                 )
             max_api_count = max(max_api_count, int(result.get("count") or 0))
             raw_jobs.extend(result.get("jobs") or [])

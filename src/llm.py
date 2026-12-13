@@ -47,19 +47,17 @@ def _resolve_fallback_model_name(primary_model: str) -> str | None:
     return get_openai_fallback_model(primary_model)
 
 
-def _get_llm(mock_mode: bool = False) -> ChatOpenAI | None:
-    """Return configured ChatOpenAI client unless mock_mode is active or key is absent."""
-    if mock_mode:
-        return None
+def _get_llm() -> ChatOpenAI | None:
+    """Return configured ChatOpenAI client unless API key is absent or placeholder."""
     api_key = get_openai_api_key()
     if is_placeholder(api_key):
         return None
     return ChatOpenAI(model=get_openai_model(), max_retries=2)
 
 
-def _get_fallback_llm(primary_llm: Any, mock_mode: bool = False) -> ChatOpenAI | None:
+def _get_fallback_llm(primary_llm: Any) -> ChatOpenAI | None:
     """Return secondary ChatOpenAI fallback client when configured and distinct from primary."""
-    if mock_mode or primary_llm is None or not isinstance(primary_llm, ChatOpenAI):
+    if primary_llm is None or not isinstance(primary_llm, ChatOpenAI):
         return None
     api_key, explicit_base_url = get_openai_fallback_credentials()
     if not api_key:

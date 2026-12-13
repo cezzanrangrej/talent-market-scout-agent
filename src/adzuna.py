@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
 import requests
@@ -16,7 +15,7 @@ from tenacity import (
     wait_exponential,
 )
 
-from src.config import ADZUNA_BASE_URL, get_adzuna_credentials, is_mock_mode_env
+from src.config import ADZUNA_BASE_URL, get_adzuna_credentials
 from src.state import JobPosting
 
 SUPPORTED_COUNTRIES: set[str] = {
@@ -298,149 +297,6 @@ def _http_get_adzuna(url: str, params: dict[str, Any], timeout: float = 15.0) ->
         raise AdzunaTransientError(f"Invalid JSON returned by Adzuna: {exc}") from exc
 
 
-def generate_mock_adzuna_response(
-    what: str,
-    where: str | None = None,
-    country: str = "us",
-    results_per_page: int = 20,
-    page: int = 1,
-) -> dict[str, Any]:
-    """Generate realistic deterministic Adzuna-like payloads for offline/mock runs."""
-    country = normalize_country_code(country)
-    what_lower = what.lower()
-    now = datetime(2026, 12, 12, 12, 0, 0, tzinfo=timezone.utc)
-
-    # Role-aware compensation baseline
-    if "staff" in what_lower or "principal" in what_lower:
-        base_min, base_max = 185000.0, 245000.0
-        role_title = f"Staff {what.title()}" if "staff" not in what_lower else what.title()
-    elif "senior" in what_lower or "lead" in what_lower:
-        base_min, base_max = 150000.0, 205000.0
-        role_title = what.title()
-    elif "junior" in what_lower or "entry" in what_lower:
-        base_min, base_max = 85000.0, 118000.0
-        role_title = what.title()
-    else:
-        base_min, base_max = 125000.0, 175000.0
-        role_title = what.title()
-
-    if country == "gb":
-        base_min *= 0.62
-        base_max *= 0.62
-    elif country == "in":
-        base_min *= 0.25
-        base_max *= 0.25
-    elif country in {"de", "fr", "nl"}:
-        base_min *= 0.68
-        base_max *= 0.68
-
-    if "data" in what_lower or "ml" in what_lower or "machine learning" in what_lower or "ai" in what_lower:
-        skills_pool = [
-            "Python, PyTorch, LangGraph, SQL, Kubernetes, AWS",
-            "Python, TensorFlow, RAG, FastAPI, Docker, GCP",
-            "Python, Spark, Airflow, dbt, Snowflake, MLOps",
-            "PyTorch, Transformers, vLLM, Kubernetes, Ray, CI/CD",
-        ]
-        category_label = "IT Jobs"
-    elif "product" in what_lower:
-        skills_pool = [
-            "Product Strategy, SQL, A/B Testing, Roadmapping, Figma, Jira",
-            "B2B SaaS, Analytics, OKRs, Stakeholder Management, Python",
-            "Growth, Experimentation, Mixpanel, SQL, APIs, Agile",
-        ]
-        category_label = "Consultancy Jobs"
-    else:
-        skills_pool = [
-            "Python, TypeScript, React, PostgreSQL, Docker, AWS",
-            "Go, Kubernetes, Terraform, Kafka, Microservices, GCP",
-            "Java, Spring Boot, AWS, Redis, CI/CD, SQL",
-            "Python, FastAPI, SQL, Docker, Terraform, Linux",
-        ]
-        category_label = "IT Jobs"
-
-    companies = [
-        "Northstar AI Labs",
-        "Vanguard Cloud Systems",
-        "Meridian Data Corp",
-        "Apex FinTech Group",
-        "Helios Robotics",
-        "Cascadia Health Tech",
-        "Pulse Commerce",
-        "Strata Infrastructure",
-        "Orbital Analytics",
-        "Vertex BioCompute",
-        "Cobalt Security",
-        "Lumina Platforms",
-    ]
-    default_locs = {
-        "us": ["San Francisco, CA", "New York, NY", "Austin, TX", "Seattle, WA", "Remote, US"],
-        "gb": ["London", "Manchester", "Cambridge", "Bristol", "Remote, UK"],
-        "ca": ["Toronto, ON", "Vancouver, BC", "Montreal, QC", "Remote, Canada"],
-        "de": ["Berlin", "Munich", "Hamburg", "Remote, Germany"],
-        "in": ["Bengaluru", "Hyderabad", "Pune", "Gurugram"],
-    }
-    loc_choices = default_locs.get(country, ["Metro Area", "Capital City", "Remote"])
-    if where:
-        loc_choices = [where, where, f"{where} (Hybrid)", f"Remote ({where})"]
-
-    total_to_emit = min(results_per_page, 18)
-    results: list[dict[str, Any]] = []
-    for idx in range(total_to_emit):
-        global_idx = (page - 1) * results_per_page + idx
-        company = companies[global_idx % len(companies)]
-        loc = loc_choices[global_idx % len(loc_choices)]
-        days_ago = (global_idx * 2) % 28
-        created = (now - timedelta(days=days_ago)).isoformat().replace("+00:00", "Z")
-        skills = skills_pool[global_idx % len(skills_pool)]
-
-        # Deterministic mix of reported, predicted, and missing salaries + 1 intentional duplicate
-        if global_idx % 6 == 5:
-            s_min, s_max, predicted = None, None, "0"
-        else:
-            step = ((global_idx % 5) - 2) * 0.08
-            s_min = round(base_min * (1.0 + step), -2)
-            s_max = round(base_max * (1.0 + step), -2)
-            predicted = "1" if global_idx % 4 == 3 else "0"
-
-        is_remote_slot = "Remote" in loc or global_idx % 3 == 0
-        title_prefix = "Remote " if is_remote_slot and "Remote" not in role_title else ""
-        title_suffix = " (Platform)" if global_idx % 5 == 0 else ""
-
-        # Intentional duplicate every 11th item to exercise dedupe
-        if global_idx == 10 and results:
-            dup = dict(results[0])
-            dup["id"] = f"mock-{country}-{page}-dup"
-            results.append(dup)
-            continue
-
-        results.append(
-            {
-                "id": f"mock-{country}-{page}-{global_idx}",
-                "title": f"{title_prefix}{role_title}{title_suffix}",
-                "company": {"display_name": company},
-                "location": {"display_name": loc},
-                "salary_min": s_min,
-                "salary_max": s_max,
-                "salary_is_predicted": predicted,
-                "contract_time": "full_time" if global_idx % 7 != 6 else "part_time",
-                "contract_type": "permanent" if global_idx % 5 != 4 else "contract",
-                "category": {"label": category_label},
-                "created": created,
-                "description": (
-                    f"Seeking a {role_title} at {company}. Core stack: {skills}. "
-                    + ("Remote-friendly distributed team. " if is_remote_slot else "Hybrid office collaboration. ")
-                    + "Strong ownership, production delivery, and cross-functional impact."
-                ),
-                "redirect_url": f"https://www.adzuna.com/details/mock-{country}-{page}-{global_idx}",
-            }
-        )
-
-    return {
-        "count": 240 if not where else 84,
-        "results": results,
-    }
-
-
 def fetch_adzuna_jobs(
     what: str,
     where: str | None = None,
@@ -452,47 +308,34 @@ def fetch_adzuna_jobs(
     permanent: bool | None = None,
     contract: bool | None = None,
     source_query: str = "",
-    mock_mode: bool = False,
 ) -> dict[str, Any]:
-    """Query Adzuna Jobs Search API (or mock fixture) and return normalized jobs + count."""
+    """Query Adzuna Jobs Search API and return normalized jobs + total market count."""
     norm_country = normalize_country_code(country)
-    use_mock = mock_mode or is_mock_mode_env()
-
-    if use_mock:
-        payload = generate_mock_adzuna_response(
-            what=what,
-            where=where,
-            country=norm_country,
-            results_per_page=results_per_page,
-            page=page,
+    app_id, app_key = get_adzuna_credentials()
+    if not app_id or not app_key:
+        raise AdzunaConfigError(
+            "Missing ADZUNA_APP_ID or ADZUNA_APP_KEY in environment/.env."
         )
-    else:
-        app_id, app_key = get_adzuna_credentials()
-        if not app_id or not app_key:
-            raise AdzunaConfigError(
-                "Missing ADZUNA_APP_ID or ADZUNA_APP_KEY in environment/.env. "
-                "Set them or run with --mock."
-            )
 
-        url = f"{ADZUNA_BASE_URL}/{norm_country}/search/{page}"
-        params: dict[str, Any] = {
-            "app_id": app_id,
-            "app_key": app_key,
-            "what": what,
-            "results_per_page": max(1, min(results_per_page, 50)),
-            "max_days_old": max(1, min(max_days_old, 90)),
-            "content-type": "application/json",
-        }
-        if where:
-            params["where"] = where
-        if full_time is True:
-            params["full_time"] = 1
-        if permanent is True:
-            params["permanent"] = 1
-        if contract is True:
-            params["contract"] = 1
+    url = f"{ADZUNA_BASE_URL}/{norm_country}/search/{page}"
+    params: dict[str, Any] = {
+        "app_id": app_id,
+        "app_key": app_key,
+        "what": what,
+        "results_per_page": max(1, min(results_per_page, 50)),
+        "max_days_old": max(1, min(max_days_old, 90)),
+        "content-type": "application/json",
+    }
+    if where:
+        params["where"] = where
+    if full_time is True:
+        params["full_time"] = 1
+    if permanent is True:
+        params["permanent"] = 1
+    if contract is True:
+        params["contract"] = 1
 
-        payload = _http_get_adzuna(url, params=params)
+    payload = _http_get_adzuna(url, params=params)
 
     raw_results = payload.get("results") or []
     total_count = int(payload.get("count") or 0)
@@ -520,7 +363,6 @@ class AdzunaSearchInput(BaseModel):
     permanent: bool | None = Field(default=None, description="Filter to permanent roles when True.")
     contract: bool | None = Field(default=None, description="Filter to contract roles when True.")
     source_query: Annotated[str, InjectedToolArg] = ""
-    mock_mode: Annotated[bool, InjectedToolArg] = False
 
 
 @tool("search_adzuna_jobs", args_schema=AdzunaSearchInput)
@@ -535,7 +377,6 @@ def search_adzuna_jobs(
     permanent: bool | None = None,
     contract: bool | None = None,
     source_query: Annotated[str, InjectedToolArg] = "",
-    mock_mode: Annotated[bool, InjectedToolArg] = False,
 ) -> dict[str, Any]:
     """Search active job postings on Adzuna and return normalized job records and total market count."""
     return fetch_adzuna_jobs(
@@ -549,5 +390,4 @@ def search_adzuna_jobs(
         permanent=permanent,
         contract=contract,
         source_query=source_query or what,
-        mock_mode=mock_mode,
     )

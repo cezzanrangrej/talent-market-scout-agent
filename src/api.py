@@ -24,7 +24,6 @@ from src.config import (
     get_default_country,
     get_server_host_port,
     has_adzuna_credentials,
-    is_mock_mode_env,
 )
 from src.graph import MAX_BROADEN_RETRIES, MIN_POSTINGS_THRESHOLD, build_graph
 from src.nodes import get_user_preferences, save_user_preferences
@@ -58,7 +57,6 @@ class RunStartRequest(BaseModel):
     """Request payload to start a new Talent Market Scout graph run."""
 
     query: str = Field(..., min_length=1)
-    mock_mode: bool | None = None
     user_id: str = Field(default="default")
 
 
@@ -82,9 +80,8 @@ def _country_label(country_code: str) -> str:
     return COUNTRY_DISPLAY_NAMES.get(norm, norm.upper())
 
 
-def _format_data_source_label(country_code: str, mock_mode: bool) -> str:
-    mode_label = "Mock mode" if mock_mode else "Live mode"
-    return f"Data source: Adzuna {_country_label(country_code)} \u00b7 {mode_label}"
+def _format_data_source_label(country_code: str) -> str:
+    return f"Data source: Adzuna {_country_label(country_code)} \u00b7 Live mode"
 
 
 def _sse_event(event: str, payload: dict[str, Any]) -> str:
@@ -166,7 +163,6 @@ def _build_complete_payload(
     state: dict[str, Any],
     thread_id: str,
     user_id: str,
-    mock_mode: bool,
     broaden_changes: list[str],
 ) -> dict[str, Any]:
     parsed_query = state.get("parsed_query") or {}
@@ -183,7 +179,6 @@ def _build_complete_payload(
     return {
         "thread_id": thread_id,
         "user_id": user_id,
-        "mock_mode": mock_mode,
         "out_of_scope": bool(state.get("out_of_scope")),
         "off_topic_reason": (
             parsed_query.get("off_topic_reason")
@@ -208,7 +203,7 @@ def _build_complete_payload(
         "fetch_errors": state.get("fetch_errors") or [],
         "fatal_error": bool(state.get("fatal_error")),
         "trace": state.get("trace") or [],
-        "data_source_label": _format_data_source_label(country, mock_mode),
+        "data_source_label": _format_data_source_label(country),
     }
 
 
@@ -220,7 +215,6 @@ def _stream_graph_execution(
     user_id: str,
     display_query: str,
     raw_query: str,
-    mock_mode: bool,
 ) -> Iterator[str]:
     """Stream real-time LangGraph node updates, interrupts, and final brief as SSE events."""
     config = {"configurable": {"thread_id": thread_id, "user_id": user_id}}
@@ -234,7 +228,6 @@ def _stream_graph_execution(
             "thread_id": thread_id,
             "query": display_query,
             "raw_query": raw_query,
-            "mock_mode": mock_mode,
         },
     )
     yield _sse_event(
@@ -291,7 +284,7 @@ def _stream_graph_execution(
                         "meta",
                         {
                             "scouting_label": scouting_label,
-                            "data_source_label": _format_data_source_label(country, mock_mode),
+                            "data_source_label": _format_data_source_label(country),
                         },
                     )
                     yield _sse_event(
@@ -438,7 +431,6 @@ def _stream_graph_execution(
                 state=final_state,
                 thread_id=thread_id,
                 user_id=user_id,
-                mock_mode=mock_mode,
                 broaden_changes=broaden_changes,
             )
             yield _sse_event("complete", complete_payload)
@@ -477,14 +469,12 @@ def create_app(
     @application.get("/api/config")
     def get_config() -> JSONResponse:
         default_country = normalize_country_code(get_default_country())
-        mock_default = is_mock_mode_env()
         return JSONResponse(
             {
                 "country_code": default_country,
                 "country_label": _country_label(default_country),
-                "mock_default": mock_default,
                 "has_adzuna_keys": has_adzuna_credentials(),
-                "data_source_label": _format_data_source_label(default_country, mock_default),
+                "data_source_label": _format_data_source_label(default_country),
                 "min_postings_threshold": MIN_POSTINGS_THRESHOLD,
                 "max_broaden_retries": MAX_BROADEN_RETRIES,
             }
@@ -540,13 +530,11 @@ def create_app(
         if not query:
             raise HTTPException(status_code=400, detail="Query must not be empty.")
 
-        use_mock = is_mock_mode_env() if req.mock_mode is None else bool(req.mock_mode)
         user_id = (req.user_id or "default").strip() or "default"
         thread_id = f"scout-{uuid.uuid4().hex[:8]}"
         initial_state: dict[str, Any] = {
             "raw_query": query,
             "clarification_attempts": 0,
-            "mock_mode": use_mock,
             "trace": [],
         }
         return StreamingResponse(
@@ -557,7 +545,6 @@ def create_app(
                 user_id=user_id,
                 display_query=query,
                 raw_query=query,
-                mock_mode=use_mock,
             ),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
@@ -583,7 +570,6 @@ def create_app(
         snap_cfg = dict((snapshot.config or {}).get("configurable") or {})
         user_id = str(snap_cfg.get("user_id") or "default").strip() or "default"
         raw_query = str(state_vals.get("raw_query") or "")
-        use_mock = bool(state_vals.get("mock_mode", is_mock_mode_env()))
         return StreamingResponse(
             _stream_graph_execution(
                 graph=graph,
@@ -592,7 +578,6 @@ def create_app(
                 user_id=user_id,
                 display_query=answer,
                 raw_query=raw_query,
-                mock_mode=use_mock,
             ),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

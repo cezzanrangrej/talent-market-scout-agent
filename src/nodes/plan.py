@@ -148,12 +148,11 @@ def _build_plan_runnable(candidate_llm: Any, parsed: ParsedQuery) -> Runnable[An
 def plan_node(state: AgentState) -> dict[str, Any]:
     """Generate a targeted 2-query Adzuna SearchPlan using bound search_adzuna_jobs tool calls."""
     parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
-    mock_mode = bool(state.get("mock_mode", False))
     plan_source = "deterministic"
-    llm = llm_client._get_llm(mock_mode=mock_mode)
+    llm = llm_client._get_llm()
 
     if llm is not None:
-        fallback_llm = llm_client._get_fallback_llm(llm, mock_mode=mock_mode)
+        fallback_llm = llm_client._get_fallback_llm(llm)
         try:
             plan, plan_source = llm_client._invoke_with_retries_and_fallback(
                 primary_llm=llm,

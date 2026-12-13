@@ -7,8 +7,15 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import InMemorySaver
+import pytest
 
 from src.api import create_app
+
+
+@pytest.fixture(autouse=True)
+def _use_stub_adzuna(stub_adzuna_http) -> None:
+    """Stub Adzuna HTTP requests across web app integration tests."""
+    del stub_adzuna_http
 
 
 def _parse_sse_events(raw_text: str) -> list[tuple[str, dict[str, Any]]]:
@@ -30,7 +37,6 @@ def _parse_sse_events(raw_text: str) -> list[tuple[str, dict[str, Any]]]:
 
 def test_web_app_serves_index_and_config(monkeypatch) -> None:
     monkeypatch.setenv("ADZUNA_DEFAULT_COUNTRY", "in")
-    monkeypatch.setenv("SCOUT_MOCK_MODE", "false")
 
     client = TestClient(create_app(checkpointer=InMemorySaver()))
     home = client.get("/")
@@ -66,7 +72,7 @@ def test_web_app_clear_query_streams_steps_and_completes() -> None:
     client = TestClient(create_app(checkpointer=InMemorySaver()))
     resp = client.post(
         "/api/runs",
-        json={"query": "ML engineers in Hyderabad", "mock_mode": True},
+        json={"query": "ML engineers in Hyderabad"},
     )
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("text/event-stream")
@@ -98,7 +104,7 @@ def test_web_app_clarify_interrupt_pauses_and_resumes_same_thread() -> None:
 
     start_resp = client.post(
         "/api/runs",
-        json={"query": "Hire developers", "mock_mode": True},
+        json={"query": "Hire developers"},
     )
     assert start_resp.status_code == 200
     start_events = _parse_sse_events(start_resp.text)
@@ -131,7 +137,7 @@ def test_web_app_clarify_interrupt_pauses_and_resumes_same_thread() -> None:
     # Completed thread cannot be resumed again; unknown thread returns 404; blank inputs return 400
     assert client.post(f"/api/runs/{thread_id}/resume", json={"answer": "more"}).status_code == 400
     assert client.post("/api/runs/missing-thread/resume", json={"answer": "x"}).status_code == 404
-    assert client.post("/api/runs", json={"query": "   ", "mock_mode": True}).status_code == 400
+    assert client.post("/api/runs", json={"query": "   "}).status_code == 400
     assert client.post(f"/api/runs/{thread_id}/resume", json={"answer": "  "}).status_code == 400
 
 
@@ -147,7 +153,7 @@ def test_web_app_broaden_retry_events_and_banner_data(monkeypatch) -> None:
     client = TestClient(create_app(checkpointer=InMemorySaver()))
     resp = client.post(
         "/api/runs",
-        json={"query": "Senior Quantum Compiler Engineer in Austin, TX", "mock_mode": True},
+        json={"query": "Senior Quantum Compiler Engineer in Austin, TX"},
     )
     assert resp.status_code == 200
     events = _parse_sse_events(resp.text)
@@ -180,7 +186,7 @@ def test_web_app_domain_guard_rejects_off_topic_without_fetch(monkeypatch) -> No
     client = TestClient(create_app(checkpointer=InMemorySaver()))
     resp = client.post(
         "/api/runs",
-        json={"query": "tell me about you?", "mock_mode": True},
+        json={"query": "tell me about you?"},
     )
     assert resp.status_code == 200
     events = _parse_sse_events(resp.text)
@@ -219,7 +225,7 @@ def test_web_app_store_preferences_persist_across_runs() -> None:
     # New run for web-alice automatically uses remembered USD preference
     run_alice = client.post(
         "/api/runs",
-        json={"query": "ML engineers in Hyderabad", "mock_mode": True, "user_id": "web-alice"},
+        json={"query": "ML engineers in Hyderabad", "user_id": "web-alice"},
     )
     assert run_alice.status_code == 200
     alice_complete = _parse_sse_events(run_alice.text)[-1][1]
@@ -230,7 +236,7 @@ def test_web_app_store_preferences_persist_across_runs() -> None:
     # Separate user web-bob gets native INR, then learns GBP from prompt across subsequent runs
     run_bob_1 = client.post(
         "/api/runs",
-        json={"query": "ML engineers in Hyderabad", "mock_mode": True, "user_id": "web-bob"},
+        json={"query": "ML engineers in Hyderabad", "user_id": "web-bob"},
     )
     bob1_complete = _parse_sse_events(run_bob_1.text)[-1][1]
     assert bob1_complete["analytics"]["salary"]["currency"] == "INR"
@@ -238,7 +244,7 @@ def test_web_app_store_preferences_persist_across_runs() -> None:
 
     run_bob_2 = client.post(
         "/api/runs",
-        json={"query": "Backend engineers in Pune in GBP", "mock_mode": True, "user_id": "web-bob"},
+        json={"query": "Backend engineers in Pune in GBP", "user_id": "web-bob"},
     )
     bob2_complete = _parse_sse_events(run_bob_2.text)[-1][1]
     assert bob2_complete["analytics"]["salary"]["currency"] == "GBP"

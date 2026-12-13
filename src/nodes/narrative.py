@@ -29,7 +29,6 @@ def reject_node(state: AgentState) -> dict[str, Any]:
     prefs = UserPreferences.model_validate(state.get("user_preferences") or {})
     raw_query = (state.get("raw_query") or "").strip()
     user_clarification = (state.get("user_clarification") or "").strip()
-    mock_mode = bool(state.get("mock_mode", False))
     reason = (
         parsed.off_topic_reason
         or "Input does not specify a job role, skill, or hiring market to benchmark."
@@ -90,7 +89,7 @@ def reject_node(state: AgentState) -> dict[str, Any]:
     )
     brief_json = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "mode": "mock" if mock_mode else "live",
+        "mode": "live",
         "out_of_scope": True,
         "preference_updated": is_pref_update,
         "off_topic_reason": reason,
@@ -337,7 +336,6 @@ def render_brief_markdown(
     parsed: ParsedQuery,
     analytics: MarketAnalytics,
     brief: MarketBrief,
-    mock_mode: bool,
     fetch_errors: list[str],
     effective_location: str | None = None,
 ) -> str:
@@ -352,7 +350,7 @@ def render_brief_markdown(
     lines: list[str] = [
         f"# {brief.headline}",
         "",
-        f"> **Data Mode:** `{'mock' if mock_mode else 'live-adzuna'}` | "
+        "> **Data Mode:** `live-adzuna` | "
         f"**Country:** `{parsed.country.upper()}` | "
         f"**Location Filter:** `{loc_display}` | "
         f"**Hiring Outlook:** `{brief.hiring_outlook}` | "
@@ -433,18 +431,17 @@ def brief_node(state: AgentState) -> dict[str, Any]:
     parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
     analytics = MarketAnalytics.model_validate(state.get("analytics") or {})
     fetch_errors = state.get("fetch_errors") or []
-    mock_mode = bool(state.get("mock_mode", False))
     retry_count = int(state.get("retry_count") or 0)
     effective_location = state.get("effective_location") or parsed.location or f"{parsed.country.upper()} (Country-wide)"
 
     brief_source = "deterministic"
-    llm = llm_client._get_llm(mock_mode=mock_mode)
+    llm = llm_client._get_llm()
     has_usable_data = analytics.volume.deduped_count > 0 and not (
         fetch_errors and analytics.volume.deduped_count < 5
     )
 
     if llm is not None and has_usable_data:
-        fallback_llm = llm_client._get_fallback_llm(llm, mock_mode=mock_mode)
+        fallback_llm = llm_client._get_fallback_llm(llm)
 
         def _validate_brief(brief: MarketBrief) -> None:
             if not brief.headline.strip() or not brief.executive_summary.strip():
@@ -479,14 +476,13 @@ def brief_node(state: AgentState) -> dict[str, Any]:
         parsed=parsed,
         analytics=analytics,
         brief=brief_obj,
-        mock_mode=mock_mode,
         fetch_errors=fetch_errors,
         effective_location=effective_location,
     )
 
     brief_json = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "mode": "mock" if mock_mode else "live",
+        "mode": "live",
         "raw_query": state.get("raw_query") or "",
         "user_clarification": state.get("user_clarification"),
         "user_preferences": state.get("user_preferences"),

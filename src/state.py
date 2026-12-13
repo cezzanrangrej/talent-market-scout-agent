@@ -237,5 +237,4 @@ class AgentState(TypedDict, total=False):
     brief_structured: dict[str, Any] | None
     brief_markdown: str
     brief_json: dict[str, Any] | None
-    mock_mode: bool
     trace: Annotated[list[str], operator.add]

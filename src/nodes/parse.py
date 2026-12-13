@@ -428,7 +428,6 @@ def intake_node(
     raw_query = (state.get("raw_query") or "").strip()
     user_clarification = (state.get("user_clarification") or "").strip()
     attempts = int(state.get("clarification_attempts") or 0)
-    mock_mode = bool(state.get("mock_mode", False))
     user_id = _extract_user_id(config)
 
     stored_prefs = get_user_preferences(store, user_id)
@@ -444,9 +443,9 @@ def intake_node(
         combined_query = f"{raw_query}\nClarification from user: {user_clarification}".strip()
 
     intake_source = "heuristic"
-    llm = llm_client._get_llm(mock_mode=mock_mode)
+    llm = llm_client._get_llm()
     if llm is not None:
-        fallback_llm = llm_client._get_fallback_llm(llm, mock_mode=mock_mode)
+        fallback_llm = llm_client._get_fallback_llm(llm)
         try:
             parsed, intake_source = llm_client._invoke_with_retries_and_fallback(
                 primary_llm=llm,

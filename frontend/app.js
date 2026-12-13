@@ -25,7 +25,6 @@
   const state = {
     userId: getOrCreateUserId(),
     countryLabel: "India",
-    mockMode: false,
     preferredCurrency: "",
     activeThreadId: null,
     activeController: null,
@@ -49,13 +48,12 @@
   }
 
   function updateHeaderLabel(overrideLabel = null) {
-    const btn = el("datasource-toggle");
+    const badge = el("datasource-badge");
     if (overrideLabel) {
-      btn.textContent = overrideLabel;
+      badge.textContent = overrideLabel;
       return;
     }
-    const modeText = state.mockMode ? "Mock mode" : "Live mode";
-    btn.textContent = `Data source: Adzuna ${state.countryLabel} · ${modeText}`;
+    badge.textContent = `Data source: Adzuna ${state.countryLabel} · Live mode`;
   }
 
   function formatCurrency(amount, currency) {
@@ -467,7 +465,6 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           query,
-          mock_mode: state.mockMode,
           user_id: state.userId,
         }),
         signal: state.activeController.signal,
@@ -576,11 +573,6 @@
   el("new-search-btn").addEventListener("click", resetToIntake);
   el("brand-home").addEventListener("click", resetToIntake);
 
-  el("datasource-toggle").addEventListener("click", () => {
-    state.mockMode = !state.mockMode;
-    updateHeaderLabel();
-  });
-
   el("currency-pref-select").addEventListener("change", (ev) => {
     const selected = ev.target.value || "";
     state.preferredCurrency = selected;
@@ -624,9 +616,7 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((cfg) => {
       if (!cfg) return;
-      const urlParams = new URLSearchParams(window.location.search);
       state.countryLabel = cfg.country_label || "US";
-      state.mockMode = urlParams.get("mock") === "1" ? true : Boolean(cfg.mock_default);
       updateHeaderLabel();
     })
     .catch(() => {

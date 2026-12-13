@@ -57,21 +57,11 @@ body {
   letter-spacing: -0.01em;
 }
 
-.datasource-btn {
-  background: transparent;
-  border: 0;
+.datasource-badge {
   padding: 4px 8px;
   border-radius: 6px;
   color: var(--text-muted);
   font-size: 13px;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.datasource-btn:hover {
-  background: #f1f5f9;
-  color: var(--text);
 }
 
 .topbar-right {
@@ -597,7 +587,7 @@ details.trace-drawer summary {
   .topbar-right {
     gap: 4px;
   }
-  .datasource-btn {
+  .datasource-badge {
     font-size: 12px;
   }
   .container-narrow {

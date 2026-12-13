@@ -20,11 +20,6 @@ def is_placeholder(value: str) -> bool:
     return not lowered or lowered.startswith("your_") or "placeholder" in lowered
 
 
-def is_mock_mode_env() -> bool:
-    """Return True if SCOUT_MOCK_MODE is enabled via environment variables."""
-    return os.getenv("SCOUT_MOCK_MODE", "").strip().lower() in {"1", "true", "yes"}
-
-
 def get_default_country() -> str:
     """Return configured raw ADZUNA_DEFAULT_COUNTRY env value or 'us'."""
     return (os.getenv("ADZUNA_DEFAULT_COUNTRY") or "us").strip() or "us"
