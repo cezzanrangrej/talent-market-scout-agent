@@ -589,6 +589,7 @@ def intake_node(
         get_default_country()
     )
 
+    max_results = get_max_results_per_query()
     intake_source = "heuristic"
     llm = llm_client._get_llm()
     if llm is not None:
@@ -604,8 +605,10 @@ def intake_node(
                     raw_query=raw_query,
                     user_clarification=user_clarification,
                     stored_prefs=stored_prefs,
+                    max_results=max_results,
                 ),
             )
+            parsed.results_per_query = max(5, min(max_results, parsed.results_per_query))
         except Exception as exc:
             intake_source = f"fallback({type(exc).__name__}: {str(exc)[:80]})"
             parsed = _heuristic_parse_with_clarification(

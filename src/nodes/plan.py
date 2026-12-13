@@ -9,8 +9,17 @@ from langchain_core.runnables import Runnable, RunnableLambda
 
 from src import llm as llm_client
 from src.adzuna import normalize_country_code, search_adzuna_jobs
+from src.config import get_max_results_per_query
 from src.prompts import build_plan_messages
 from src.state import AgentState, ParsedQuery, SearchPlan, SearchQuerySpec
+
+
+def _resolve_results_per_query(parsed: ParsedQuery, raw_parsed: dict[str, Any] | None = None) -> int:
+    """Resolve effective per-page query cap bounded by SCOUT_MAX_RESULTS_PER_QUERY."""
+    env_cap = get_max_results_per_query()
+    if raw_parsed is not None and "results_per_query" not in raw_parsed:
+        return env_cap
+    return max(5, min(env_cap, parsed.results_per_query))
 
 
 def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
@@ -27,7 +36,7 @@ def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
     full_time_flag = True if parsed.employment_type == "full_time" else None
     permanent_flag = True if parsed.employment_type == "permanent" else None
     contract_flag = True if parsed.employment_type == "contract" else None
-    per_page = 50  # Use Adzuna's max page size so 2 pages collect up to 100 listings
+    per_page = _resolve_results_per_query(parsed)
 
     queries: list[SearchQuerySpec] = [
         SearchQuerySpec(
@@ -145,10 +154,16 @@ def _plan_from_tool_calls(
         max_days_old = _parse_int_arg(
             args.get("max_days_old"), field_name="max_days_old", min_val=1, max_val=90, default=parsed.max_days_old
         )
-        if args.get("results_per_page") is not None:
-            _parse_int_arg(
-                args.get("results_per_page"), field_name="results_per_page", min_val=1, max_val=50, default=50
-            )
+        max_per_page = _resolve_results_per_query(parsed)
+        raw_rpp = args.get("results_per_page")
+        if raw_rpp is None or isinstance(raw_rpp, bool):
+            results_per_page = max_per_page
+        else:
+            try:
+                parsed_rpp = int(raw_rpp)
+                results_per_page = max(5, min(max_per_page, parsed_rpp)) if parsed_rpp > 0 else max_per_page
+            except (TypeError, ValueError):
+                results_per_page = max_per_page
 
         slug = re.sub(r"[^a-z0-9]+", "_", what.lower()).strip("_") or "query"
         label = f"{slug}_page_{page}"
@@ -158,7 +173,7 @@ def _plan_from_tool_calls(
                 country=target_country,
                 what=what,
                 where=where,
-                results_per_page=50,
+                results_per_page=results_per_page,
                 max_days_old=max_days_old,
                 full_time=args.get("full_time"),
                 permanent=args.get("permanent"),
@@ -202,7 +217,11 @@ def _build_plan_runnable(candidate_llm: Any, parsed: ParsedQuery) -> Runnable[An
 
 def plan_node(state: AgentState) -> dict[str, Any]:
     """Generate a targeted 2-query Adzuna SearchPlan using bound search_adzuna_jobs tool calls."""
-    parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
+    raw_parsed = state.get("parsed_query") or {}
+    parsed = ParsedQuery.model_validate(raw_parsed)
+    effective_rpp = _resolve_results_per_query(parsed, raw_parsed=raw_parsed)
+    if parsed.results_per_query != effective_rpp:
+        parsed = parsed.model_copy(update={"results_per_query": effective_rpp})
     plan_source = "deterministic"
     llm = llm_client._get_llm()
 

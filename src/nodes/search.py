@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from src.config import get_max_results_per_query
 from src.state import AgentState, ParsedQuery, SearchPlan, SearchQuerySpec
 from src.adzuna import (
     AdzunaConfigError,
@@ -22,15 +23,57 @@ SENIORITY_PREFIX_RE = re.compile(
 )
 
 US_STATE_NAMES = {
-    "TX": "Texas",
+    "AL": "Alabama",
+    "AK": "Alaska",
+    "AZ": "Arizona",
+    "AR": "Arkansas",
     "CA": "California",
-    "NY": "New York",
-    "WA": "Washington",
-    "MA": "Massachusetts",
-    "IL": "Illinois",
     "CO": "Colorado",
-    "GA": "Georgia",
+    "CT": "Connecticut",
+    "DE": "Delaware",
+    "DC": "District of Columbia",
     "FL": "Florida",
+    "GA": "Georgia",
+    "HI": "Hawaii",
+    "ID": "Idaho",
+    "IL": "Illinois",
+    "IN": "Indiana",
+    "IA": "Iowa",
+    "KS": "Kansas",
+    "KY": "Kentucky",
+    "LA": "Louisiana",
+    "ME": "Maine",
+    "MD": "Maryland",
+    "MA": "Massachusetts",
+    "MI": "Michigan",
+    "MN": "Minnesota",
+    "MS": "Mississippi",
+    "MO": "Missouri",
+    "MT": "Montana",
+    "NE": "Nebraska",
+    "NV": "Nevada",
+    "NH": "New Hampshire",
+    "NJ": "New Jersey",
+    "NM": "New Mexico",
+    "NY": "New York",
+    "NC": "North Carolina",
+    "ND": "North Dakota",
+    "OH": "Ohio",
+    "OK": "Oklahoma",
+    "OR": "Oregon",
+    "PA": "Pennsylvania",
+    "RI": "Rhode Island",
+    "SC": "South Carolina",
+    "SD": "South Dakota",
+    "TN": "Tennessee",
+    "TX": "Texas",
+    "UT": "Utah",
+    "VT": "Vermont",
+    "VA": "Virginia",
+    "WA": "Washington",
+    "WV": "West Virginia",
+    "WI": "Wisconsin",
+    "WY": "Wyoming",
 }
 
 
@@ -114,7 +157,8 @@ def _widen_location(location: str | None) -> str | None:
 
 def broaden_node(state: AgentState) -> dict[str, Any]:
     """Broaden search criteria in controlled steps when initial postings are below threshold."""
-    parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
+    raw_parsed = state.get("parsed_query") or {}
+    parsed = ParsedQuery.model_validate(raw_parsed)
     retry_count = int(state.get("retry_count") or 0) + 1
 
     base_role = parsed.role.strip()
@@ -122,7 +166,9 @@ def broaden_node(state: AgentState) -> dict[str, Any]:
         raise ValueError("Cannot broaden search without a target role.")
     effective_country = normalize_country_code(parsed.country, default="us")
     relaxed_role = SENIORITY_PREFIX_RE.sub("", base_role).strip() or base_role
-    per_page = 50
+    env_cap = get_max_results_per_query()
+    raw_rpp = env_cap if "results_per_query" not in raw_parsed else parsed.results_per_query
+    per_page = max(5, min(env_cap, raw_rpp))
 
     if retry_count == 1:
         what_query = relaxed_role

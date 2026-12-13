@@ -8,6 +8,7 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from src.config import get_max_results_per_query
 from src.state import MarketAnalytics, ParsedQuery, UserPreferences
 
 _CLOSE_TAG_RE = re.compile(r"<\s*/\s*([a-zA-Z0-9_-]+)\s*>")
@@ -26,8 +27,9 @@ def _safe_json_block(payload: Any) -> str:
     return raw.replace("</", "<\\/")
 
 
-def build_parse_system_prompt() -> str:
+def build_parse_system_prompt(max_results: int | None = None) -> str:
     """Return the system prompt for intake query parsing."""
+    limit = max(5, min(50, max_results if max_results is not None else get_max_results_per_query()))
     return (
         "ROLE:\n"
         "You are a Talent Market Research Intake Parser. Your sole job is to extract structured "
@@ -57,7 +59,8 @@ def build_parse_system_prompt() -> str:
         "city as ambiguous when a country is explicitly stated (e.g., 'Backend Engineer in India' -> location=null, country='in').\n"
         "4. Preferences & defaults: Set `requested_currency` to a 3-letter ISO code ('USD', 'INR', 'GBP', 'EUR', etc.) "
         "ONLY if explicitly requested; otherwise null. Set `remember_preference=true` when the user states a persistent "
-        "currency/country/work-mode preference. Set `results_per_query=50`.\n\n"
+        "currency/country/work-mode preference. Set `results_per_query` to "
+        f"{limit}.\n\n"
         "EXACT OUTPUT SCHEMA (ParsedQuery JSON):\n"
         "Return a single JSON object matching these exact fields and constraints:\n"
         "- role: string (empty string if missing or off-topic)\n"
@@ -68,7 +71,7 @@ def build_parse_system_prompt() -> str:
         "- seniority: \"entry\" | \"mid\" | \"senior\" | \"staff\" | \"lead\" | \"executive\" | \"unspecified\"\n"
         "- employment_type: \"full_time\" | \"part_time\" | \"contract\" | \"permanent\" | \"unspecified\"\n"
         "- max_days_old: integer (1..90, default 30)\n"
-        "- results_per_query: integer (5..50, use 50)\n"
+        f"- results_per_query: integer (5..50; set to {limit})\n"
         "- ambiguity_reasons: list[string] (reasons clarification is needed; empty list when clear)\n"
         "- is_job_query: boolean\n"
         "- off_topic_reason: string | null (required non-empty string when is_job_query=false; else null)\n"
@@ -81,6 +84,7 @@ def build_parse_messages(
     raw_query: str,
     user_clarification: str = "",
     stored_prefs: UserPreferences | None = None,
+    max_results: int | None = None,
 ) -> list[SystemMessage | HumanMessage]:
     """Build chat messages for the intake query parser with explicit untrusted-data tags."""
     prefs_dict = stored_prefs.model_dump() if stored_prefs is not None else {}
@@ -93,7 +97,7 @@ def build_parse_messages(
         )
     parts.append(f"<stored_preferences>\n{_safe_json_block(prefs_dict)}\n</stored_preferences>")
     return [
-        SystemMessage(content=build_parse_system_prompt()),
+        SystemMessage(content=build_parse_system_prompt(max_results=max_results)),
         HumanMessage(content="\n\n".join(parts)),
     ]
 
@@ -123,7 +127,7 @@ def build_plan_system_prompt(parsed: ParsedQuery) -> str:
         "(or append 'remote' when `remote_only=true`) at `page=1`.\n"
         f"4. Country constraint: `country` MUST be '{parsed.country}' on every call.\n"
         f"5. Location constraint: {location_rule}\n"
-        f"6. Pagination & recency: Set `results_per_page=50` and `max_days_old={parsed.max_days_old}` on every call.\n"
+        f"6. Pagination & recency: Set `results_per_page={parsed.results_per_query}` and `max_days_old={parsed.max_days_old}` on every call.\n"
         "7. Employment filters: Map `employment_type` ('full_time', 'permanent', 'contract') to the matching boolean "
         "argument (`true`) when specified; leave unused filters null.\n\n"
         "EXACT OUTPUT SCHEMA (2 `search_adzuna_jobs` tool calls):\n"
@@ -131,7 +135,7 @@ def build_plan_system_prompt(parsed: ParsedQuery) -> str:
         "- what: string (non-empty job title/keywords)\n"
         "- where: string | null (must match `location` when provided)\n"
         f"- country: string (must equal '{parsed.country}')\n"
-        "- results_per_page: integer (1..50; set to 50)\n"
+        f"- results_per_page: integer (1..50; set to {parsed.results_per_query})\n"
         "- max_days_old: integer (1..90)\n"
         "- page: integer (1..10)\n"
         "- full_time: boolean | null\n"

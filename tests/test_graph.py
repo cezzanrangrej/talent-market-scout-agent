@@ -228,7 +228,7 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
     assert "bind_tools" in plan_out["trace"][0]
     queries = plan_out["search_plan"]["queries"]
     assert len(queries) == 2
-    assert all(q["results_per_page"] == 50 for q in queries)
+    assert [q["results_per_page"] for q in queries] == [20, 50]
     assert all(q["where"] == "Bengaluru" for q in queries)
 
     # Also verify fetch_node executes search_adzuna_jobs @tool when not patched
@@ -840,3 +840,80 @@ def test_cli_main_end_to_end_with_trace_and_output_files(tmp_path: Path, capsys)
     assert prefix.with_suffix(".json").exists()
     assert prefix.with_suffix(".md").exists()
     assert '"currency": "USD"' in prefix.with_suffix(".json").read_text(encoding="utf-8")
+
+
+def test_max_results_per_query_env_propagates_across_intake_plan_and_broaden(monkeypatch) -> None:
+    from langchain_core.messages import AIMessage
+
+    from src import llm as llm_client
+    from src import nodes
+
+    monkeypatch.setenv("SCOUT_MAX_RESULTS_PER_QUERY", "12")
+
+    # 1. Heuristic intake -> deterministic plan -> broaden_node
+    intake_out = nodes.intake_node({"raw_query": "Senior Backend Engineer in Raleigh, NC"})
+    assert intake_out["parsed_query"]["results_per_query"] == 12
+
+    plan_out = nodes.plan_node({"parsed_query": intake_out["parsed_query"]})
+    assert all(q["results_per_page"] == 12 for q in plan_out["search_plan"]["queries"])
+
+    broaden_out = nodes.broaden_node({"parsed_query": intake_out["parsed_query"], "retry_count": 0})
+    assert all(q["results_per_page"] == 12 for q in broaden_out["search_plan"]["queries"])
+
+    # 2. LLM intake + LLM plan clamping when model asks for 50 despite SCOUT_MAX_RESULTS_PER_QUERY=12
+    from src.state import ParsedQuery
+
+    llm_parsed = ParsedQuery(
+        role="Backend Engineer",
+        location="Raleigh, NC",
+        country="us",
+        results_per_query=50,
+    )
+    tool_msg = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "id": "c1",
+                "name": "search_adzuna_jobs",
+                "args": {
+                    "what": "Backend Engineer",
+                    "where": "Raleigh, NC",
+                    "country": "us",
+                    "results_per_page": 50,
+                    "page": 1,
+                },
+            },
+            {
+                "id": "c2",
+                "name": "search_adzuna_jobs",
+                "args": {
+                    "what": "Backend Engineer",
+                    "where": "Raleigh, NC",
+                    "country": "us",
+                    "page": 2,
+                },
+            },
+        ],
+    )
+    fake_llm = _ScriptedFakeLLM(
+        "fake-cap",
+        structured_outcomes=[llm_parsed],
+        tool_outcomes=[tool_msg],
+    )
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: fake_llm)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p: None)
+
+    llm_intake_out = nodes.intake_node({"raw_query": "Backend Engineer in Raleigh, NC"})
+    assert llm_intake_out["parsed_query"]["results_per_query"] == 12
+
+    llm_plan_out = nodes.plan_node({"parsed_query": llm_intake_out["parsed_query"]})
+    assert all(q["results_per_page"] == 12 for q in llm_plan_out["search_plan"]["queries"])
+
+
+def test_widen_location_expands_all_us_states_and_dc() -> None:
+    from src.nodes.search import US_STATE_NAMES, _widen_location
+
+    assert len(US_STATE_NAMES) == 51
+    assert _widen_location("Raleigh, NC") == "North Carolina"
+    assert _widen_location("Columbus, OH") == "Ohio"
+    assert _widen_location("Washington, DC") == "District of Columbia"
