@@ -623,3 +623,220 @@ def test_langgraph_store_remembers_currency_across_threads_and_isolates_users() 
     )
     assert cli_out["analytics"]["salary"]["currency"] == "GBP"
     assert cli_out["analytics"]["salary"]["native_currency"] == "INR"
+
+
+def test_ambiguous_missing_location_pauses_and_resumes_without_guessing() -> None:
+    graph = build_graph(checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "test-missing-loc-1"}}
+
+    first = graph.invoke(
+        {"raw_query": "Senior Backend Engineer", "clarification_attempts": 0, "trace": []},
+        config=config,
+    )
+    assert "__interrupt__" in first
+    question = first["__interrupt__"][0].value["question"]
+    assert "clarify" in question.lower()
+    assert "Senior Backend Engineer" in question
+
+    resumed = graph.invoke(Command(resume="Austin, TX"), config=config)
+    assert not resumed.get("__interrupt__")
+    assert resumed["parsed_query"]["role"] == "Senior Backend Engineer"
+    assert resumed["parsed_query"]["location"] == "Austin, TX"
+    assert resumed["parsed_query"]["country"] == "us"
+    assert resumed["analytics"]["salary"]["currency"] == "USD"
+    assert resumed["analytics"]["volume"]["deduped_count"] > 0
+
+
+def test_ambiguous_broad_role_pauses_and_resumes() -> None:
+    graph = build_graph(checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "test-broad-role-1"}}
+
+    first = graph.invoke(
+        {"raw_query": "Engineer in India", "clarification_attempts": 0, "trace": []},
+        config=config,
+    )
+    assert "__interrupt__" in first
+
+    resumed = graph.invoke(Command(resume="AI Engineer in Bengaluru"), config=config)
+    assert not resumed.get("__interrupt__")
+    assert resumed["parsed_query"]["country"] == "in"
+    assert resumed["parsed_query"]["location"] == "Bengaluru"
+    assert "AI Engineer" in resumed["parsed_query"]["role"]
+
+
+def test_unresolved_missing_role_or_location_rejects_without_guessing() -> None:
+    graph = build_graph(checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "test-no-guess-after-clarify"}}
+
+    first = graph.invoke(
+        {"raw_query": "hiring", "clarification_attempts": 0, "trace": []},
+        config=config,
+    )
+    assert "__interrupt__" in first
+
+    resumed = graph.invoke(Command(resume="jobs"), config=config)
+    assert not resumed.get("__interrupt__")
+    assert resumed["clarification_attempts"] == 1
+    assert resumed["out_of_scope"] is True
+    assert resumed["parsed_query"]["role"] == ""
+    assert resumed["brief_structured"]["hiring_outlook"] == "Unavailable"
+    assert "no guess was made" in resumed["brief_markdown"].lower()
+
+
+def test_zero_results_end_to_end_sets_unavailable_and_states_zero_sample(monkeypatch) -> None:
+    import src.adzuna as adzuna_mod
+
+    monkeypatch.setattr(adzuna_mod, "_http_get_adzuna", lambda url, params, timeout=15.0: {"count": 0, "results": []})
+
+    graph = build_graph(checkpointer=InMemorySaver())
+    result = graph.invoke(
+        {"raw_query": "Rust Compiler Engineer in Bengaluru", "clarification_attempts": 0, "trace": []},
+        config={"configurable": {"thread_id": "test-zero-results"}},
+    )
+    assert result["retry_count"] == 2
+    assert result["analytics"]["volume"]["deduped_count"] == 0
+    assert result["analytics"]["confidence"]["score"] == 0.0
+    assert result["analytics"]["confidence"]["level"] == "low"
+    assert result["brief_structured"]["hiring_outlook"] == "Unavailable"
+    assert "No active postings matched" in result["brief_markdown"]
+
+
+def test_missing_salaries_end_to_end_withholds_median_and_states_data_gap(monkeypatch) -> None:
+    import src.adzuna as adzuna_mod
+
+    def _no_salary_payload(url: str, params: dict, timeout: float = 15.0):
+        return {
+            "count": 20,
+            "results": [
+                {
+                    "id": f"nosal-{i}",
+                    "title": "Rust Engineer",
+                    "company": {"display_name": f"Company {i}"},
+                    "location": {"display_name": "Bengaluru"},
+                    "salary_min": None,
+                    "salary_max": None,
+                    "salary_is_predicted": "0",
+                    "description": "Rust systems engineering role.",
+                }
+                for i in range(20)
+            ],
+        }
+
+    monkeypatch.setattr(adzuna_mod, "_http_get_adzuna", _no_salary_payload)
+
+    graph = build_graph(checkpointer=InMemorySaver())
+    result = graph.invoke(
+        {"raw_query": "Rust Engineer in Bengaluru", "clarification_attempts": 0, "trace": []},
+        config={"configurable": {"thread_id": "test-missing-salaries"}},
+    )
+    assert result["analytics"]["volume"]["deduped_count"] == 20
+    assert result["analytics"]["salary"]["total_with_salary"] == 0
+    assert result["analytics"]["salary"]["median"] is None
+    assert result["analytics"]["confidence"]["level"] == "low"
+    assert result["analytics"]["confidence"]["score"] <= 0.40
+    assert "withheld" in result["brief_markdown"].lower()
+    assert "0 valid role-matched salary" in result["brief_markdown"].lower()
+
+
+def test_malformed_llm_outputs_across_intake_plan_and_brief_recover_safely(monkeypatch) -> None:
+    from langchain_core.messages import AIMessage
+
+    from src import llm as llm_client
+    from src import nodes
+    from src.analytics import run_market_analytics
+    from src.state import MarketBrief, ParsedQuery
+
+    # 1. Malformed intake (invalid country + invalid currency) falls back to heuristic parser
+    bad_country = ParsedQuery(role="Data Engineer", location="Bengaluru", country="mars")
+    bad_currency = ParsedQuery(role="Data Engineer", location="Bengaluru", country="in", requested_currency="ZZZ")
+    intake_llm = _ScriptedFakeLLM("bad-intake", structured_outcomes=[bad_country, bad_currency])
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: intake_llm)
+    monkeypatch.setattr(llm_client, "_get_fallback_llm", lambda _p: None)
+
+    intake_out = nodes.intake_node({"raw_query": "Data Engineer in Bengaluru"})
+    assert intake_llm.structured_calls == 2
+    assert intake_out["parsed_query"]["role"] == "Data Engineer"
+    assert intake_out["parsed_query"]["country"] == "in"
+    assert "source=fallback(" in intake_out["trace"][0]
+
+    # 2. Malformed plan (empty 'what' + drifted 'where') falls back to deterministic plan
+    bad_what_msg = AIMessage(
+        content="",
+        tool_calls=[{"id": "t1", "name": "search_adzuna_jobs", "args": {"what": "", "country": "in"}}],
+    )
+    bad_where_msg = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "id": "t2",
+                "name": "search_adzuna_jobs",
+                "args": {"what": "Data Engineer", "where": "London", "country": "in"},
+            }
+        ],
+    )
+    plan_llm = _ScriptedFakeLLM("bad-plan", tool_outcomes=[bad_what_msg, bad_where_msg])
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: plan_llm)
+
+    parsed_valid = ParsedQuery(role="Data Engineer", location="Bengaluru", country="in")
+    plan_out = nodes.plan_node({"parsed_query": parsed_valid.model_dump()})
+    assert plan_llm.tool_calls == 2
+    assert all(q["where"] == "Bengaluru" for q in plan_out["search_plan"]["queries"])
+    assert "source=fallback(" in plan_out["trace"][0]
+
+    # 3. Malformed brief (ungrounded numbers + fabricated salary on 0-salary data) falls back to deterministic brief
+    ungrounded_brief = MarketBrief(
+        headline="Data Engineer Brief",
+        hiring_outlook="Competitive",
+        executive_summary="Analyzed 999 postings with a median salary of ₹9,876,543.",
+    )
+    brief_llm = _ScriptedFakeLLM("bad-brief", structured_outcomes=[ungrounded_brief, ungrounded_brief])
+    monkeypatch.setattr(llm_client, "_get_llm", lambda: brief_llm)
+
+    analytics = run_market_analytics(
+        jobs=[
+            {
+                "id": "j1",
+                "title": "Data Engineer",
+                "company": "Acme",
+                "location": "Bengaluru",
+                "country": "in",
+                "salary_min": 1_800_000.0,
+                "salary_max": 2_200_000.0,
+                "salary_is_predicted": False,
+                "description": "Python SQL AWS",
+            }
+        ],
+        total_api_count=10,
+        fetched_count=1,
+        country="in",
+        target_role="Data Engineer",
+    )
+    brief_out = nodes.brief_node({"parsed_query": parsed_valid.model_dump(), "analytics": analytics.model_dump()})
+    assert brief_llm.structured_calls == 2
+    assert "source=fallback(" in brief_out["trace"][0]
+    assert "999" not in brief_out["brief_markdown"]
+    assert "9,876,543" not in brief_out["brief_markdown"]
+
+
+def test_cli_main_end_to_end_with_trace_and_output_files(tmp_path: Path, capsys) -> None:
+    import app as cli_app
+
+    prefix = tmp_path / "cli_brief"
+    exit_code = cli_app.main(
+        [
+            "-q",
+            "Senior Backend Engineer in Bengaluru",
+            "--currency",
+            "USD",
+            "--show-trace",
+            "--save-prefix",
+            str(prefix),
+        ]
+    )
+    assert exit_code == 0
+    captured = capsys.readouterr().out
+    assert "Execution Trace" in captured
+    assert "Talent Market Brief" in captured
+    assert prefix.with_suffix(".json").exists()
+    assert prefix.with_suffix(".md").exists()
+    assert '"currency": "USD"' in prefix.with_suffix(".json").read_text(encoding="utf-8")
