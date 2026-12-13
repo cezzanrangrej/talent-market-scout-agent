@@ -5,12 +5,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableLambda
 
 from src import llm as llm_client
-from src.state import AgentState, ParsedQuery, SearchPlan, SearchQuerySpec
 from src.adzuna import normalize_country_code, search_adzuna_jobs
+from src.prompts import build_plan_messages
+from src.state import AgentState, ParsedQuery, SearchPlan, SearchQuerySpec
 
 
 def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
@@ -154,24 +154,12 @@ def plan_node(state: AgentState) -> dict[str, Any]:
 
     if llm is not None:
         fallback_llm = llm_client._get_fallback_llm(llm, mock_mode=mock_mode)
-        prompt = (
-            "You are planning job-market queries using the `search_adzuna_jobs` tool. "
-            "Emit 2 `search_adzuna_jobs` tool calls for the parsed request: "
-            "Call 1 should closely match the requested role, keywords, and location (page=1). "
-            "Call 2 should fetch page=2 for depth OR a closely related role synonym in the SAME location. "
-            "CRITICAL: If `location` is specified, keep `where` set to that exact location on EVERY tool call "
-            "so out-of-region postings do not contaminate local compensation metrics. "
-            f"Country must remain '{parsed.country}'. Set results_per_page=50 on every call."
-        )
         try:
             plan, plan_source = llm_client._invoke_with_retries_and_fallback(
                 primary_llm=llm,
                 fallback_llm=fallback_llm,
                 build_runnable=lambda candidate: _build_plan_runnable(candidate, parsed),
-                messages=[
-                    SystemMessage(content=prompt),
-                    HumanMessage(content=parsed.model_dump_json(indent=2)),
-                ],
+                messages=build_plan_messages(parsed),
                 tag_suffix="bind_tools",
             )
         except Exception as exc:

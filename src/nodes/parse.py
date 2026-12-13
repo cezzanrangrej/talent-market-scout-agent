@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
@@ -20,6 +20,7 @@ from src.nodes.memory import (
     get_user_preferences,
     save_user_preferences,
 )
+from src.prompts import build_parse_messages
 from src.state import AgentState, ParsedQuery, UserPreferences
 
 GENERIC_ROLE_WORDS = {
@@ -446,24 +447,6 @@ def intake_node(
     llm = llm_client._get_llm(mock_mode=mock_mode)
     if llm is not None:
         fallback_llm = llm_client._get_fallback_llm(llm, mock_mode=mock_mode)
-        system_prompt = (
-            "You are a talent market research intake parser. Extract structured job search parameters "
-            "from the user's request.\n"
-            "- Set `is_job_query` to False and fill `off_topic_reason` when the latest message/request is greeting, "
-            "small talk, personal questions (e.g., 'how are you?', 'tell me about you?'), general Q&A, coding help, "
-            "preference-only commands ('set currency to USD'), or unrelated to job-market benchmarking. "
-            "Set `is_job_query` to True for any hiring, job title, salary, skill, or talent market query—even if vague like 'jobs' or 'Engineer'.\n"
-            "- Set `role` to the target job title/discipline (leave empty string if missing, off-topic, or purely generic like 'jobs').\n"
-            "- Set `country` to a 2-letter Adzuna code (us, gb, ca, au, de, fr, in, nl, sg, etc.), defaulting to "
-            f"'{default_country}' unless a city/country clearly indicates another country.\n"
-            "- Set `requested_currency` to a 3-letter ISO currency code (e.g. 'USD', 'INR', 'GBP', 'EUR') ONLY if the user "
-            "explicitly mentions or prefers a display currency; otherwise null.\n"
-            "- Set `remember_preference` to True if the user states a currency or persistent preference.\n"
-            "- Set `results_per_query` to 50 to collect a representative sample.\n"
-            "- Add items to `ambiguity_reasons` when `is_job_query` is True and the request lacks a clear target "
-            "role/title OR uses an overly broad single-word title without specialization (e.g., 'Engineer', 'Developers', 'Manager', 'Analyst'). "
-            "Do NOT flag missing city as ambiguous if a country is implied."
-        )
         try:
             parsed, intake_source = llm_client._invoke_with_retries_and_fallback(
                 primary_llm=llm,
@@ -471,10 +454,7 @@ def intake_node(
                 build_runnable=lambda candidate: llm_client._build_structured_runnable(
                     candidate, ParsedQuery
                 ),
-                messages=[
-                    SystemMessage(content=system_prompt),
-                    HumanMessage(content=combined_query),
-                ],
+                messages=build_parse_messages(combined_query, default_country),
             )
             parsed.country = normalize_country_code(parsed.country, default=default_country)
         except Exception as exc:

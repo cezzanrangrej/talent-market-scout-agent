@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from typing import Any
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage
 
 from src import llm as llm_client
+from src.adzuna import COUNTRY_CURRENCY, normalize_country_code
 from src.analytics import MIN_SALARY_SAMPLE_FOR_MEDIAN, run_market_analytics
+from src.prompts import build_narrative_messages
 from src.state import (
     AgentState,
     ConfidenceAssessment,
@@ -20,7 +21,6 @@ from src.state import (
     UserPreferences,
     VolumeMetrics,
 )
-from src.adzuna import COUNTRY_CURRENCY, normalize_country_code
 
 
 def reject_node(state: AgentState) -> dict[str, Any]:
@@ -445,32 +445,6 @@ def brief_node(state: AgentState) -> dict[str, Any]:
 
     if llm is not None and has_usable_data:
         fallback_llm = llm_client._get_fallback_llm(llm, mock_mode=mock_mode)
-        system_prompt = (
-            "You are a Talent Market Intelligence Analyst writing an executive brief. "
-            "CRITICAL RULE: Never invent, estimate, or alter any numbers, percentages, counts, or salaries. "
-            "Use ONLY the exact metrics provided in the JSON analytics payload. "
-            "If `salary.median` is null (e.g., fewer than 3 valid role-matched postings), explicitly state that "
-            "compensation benchmarks are withheld due to insufficient sample size—do NOT invent a median. "
-            "Use `effective_location` (not just the original requested city) if the search was broadened on retry. "
-            "Note: `remote_only: false` means the user did NOT restrict the search to remote roles—"
-            "do NOT describe it as a preference for non-remote or on-site roles. "
-            "Note: `recency_15_30d` counts postings aged 15–30 days, and `recency_30d_plus` counts ONLY postings older than 30 days. "
-            "Set `hiring_outlook` to 'Favourable', 'Competitive', 'Hard to fill', or 'Unavailable' based on competing "
-            "listing volume, recent posting velocity, seniority/skill scarcity, and data availability. "
-            "Format currency amounts cleanly with currency symbols and thousands separators rounded to whole units "
-            "(e.g., $126,883 or ₹1,450,000). "
-            "Clearly mention any confidence warnings, broadened search retries, or predicted-salary caveats."
-        )
-        user_payload = json.dumps(
-            {
-                "parsed_query": parsed.model_dump(),
-                "effective_location": effective_location,
-                "retry_count": retry_count,
-                "analytics": analytics.model_dump(),
-                "fetch_errors": fetch_errors,
-            },
-            indent=2,
-        )
 
         def _validate_brief(brief: MarketBrief) -> None:
             if not brief.headline.strip() or not brief.executive_summary.strip():
@@ -483,10 +457,13 @@ def brief_node(state: AgentState) -> dict[str, Any]:
                 build_runnable=lambda candidate: llm_client._build_structured_runnable(
                     candidate, MarketBrief, validator=_validate_brief
                 ),
-                messages=[
-                    SystemMessage(content=system_prompt),
-                    HumanMessage(content=user_payload),
-                ],
+                messages=build_narrative_messages(
+                    parsed=parsed,
+                    effective_location=effective_location,
+                    retry_count=retry_count,
+                    analytics=analytics,
+                    fetch_errors=fetch_errors,
+                ),
             )
         except Exception as exc:
             brief_source = f"fallback({type(exc).__name__}: {str(exc)[:80]})"
