@@ -1,0 +1,373 @@
+{
+  "generated_at": "2026-12-13T05:51:59.948904+00:00",
+  "mode": "live",
+  "raw_query": "Engineer,Texas",
+  "user_clarification": "Backend",
+  "user_preferences": {
+    "preferred_currency": null,
+    "preferred_country": null,
+    "preferred_location": null,
+    "remote_only": null
+  },
+  "retry_count": 0,
+  "effective_location": "Texas",
+  "parsed_query": {
+    "role": "Backend Engineer",
+    "keywords": [],
+    "location": "Texas",
+    "country": "us",
+    "remote_only": false,
+    "seniority": "unspecified",
+    "employment_type": "unspecified",
+    "max_days_old": 30,
+    "results_per_query": 50,
+    "ambiguity_reasons": [],
+    "is_job_query": true,
+    "off_topic_reason": null,
+    "requested_currency": null,
+    "remember_preference": false
+  },
+  "search_plan": {
+    "rationale": "[{'arguments': '{\"what\": \"Backend Engineer\", \"where\": \"Texas\", \"country\": \"us\", \"results_per_page\": 50, \"max_days_old\": 30, \"page\": 1, \"full_time\": null, \"permanent\": null, \"contract\": null}', 'call_id': 'call_37cc994697bf4444ba8cd959838394ea', 'name': 'search_adzuna_jobs', 'type': 'function_call', 'id': 'fc_085b65f218edb281006b1e327340dc87d0bbbdb7df5afb531f', 'status': 'completed'}, {'arguments': '{\"what\": \"Backend Developer\", \"where\": \"Texas\", \"country\": \"us\", \"results_per_page\": 50, \"max_days_old\": 30, \"page\": 1, \"full_time\": null, \"permanent\": null, \"contract\": null}', 'call_id': 'call_12f141b542484950a98b0fe82500ca21', 'name': 'search_adzuna_jobs', 'type': 'function_call', 'id': 'fc_085b65f218edb281006b1e32739fd487d0b26db4c3a6582a5b', 'status': 'completed'}]",
+    "queries": [
+      {
+        "label": "backend_engineer_page_1",
+        "country": "us",
+        "what": "Backend Engineer",
+        "where": "Texas",
+        "results_per_page": 50,
+        "max_days_old": 30,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 1
+      },
+      {
+        "label": "backend_developer_page_1",
+        "country": "us",
+        "what": "Backend Developer",
+        "where": "Texas",
+        "results_per_page": 50,
+        "max_days_old": 30,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 1
+      }
+    ]
+  },
+  "analytics": {
+    "salary": {
+      "currency": "USD",
+      "native_currency": null,
+      "fx_rate_applied": null,
+      "reported_count": 12,
+      "predicted_count": 45,
+      "total_with_salary": 57,
+      "missing_count": 39,
+      "suspicious_low_count": 0,
+      "coverage_ratio": 0.5938,
+      "min": 52832.19,
+      "p10": 90712.57,
+      "p25": 111608.57,
+      "median": 135000.0,
+      "mean": 143781.42,
+      "p75": 159234.95,
+      "p90": 194459.7,
+      "max": 520000.0,
+      "iqr": 47626.38,
+      "reported_median": 150000.0
+    },
+    "volume": {
+      "total_api_count": 303,
+      "fetched_count": 100,
+      "deduped_count": 96,
+      "duplicate_count": 4,
+      "duplicate_rate": 0.04,
+      "remote_count": 4,
+      "remote_share": 0.0417,
+      "recency_7d": 51,
+      "recency_14d": 23,
+      "recency_15_30d": 22,
+      "recency_30d_plus": 0,
+      "contract_time_breakdown": {
+        "unspecified": 67,
+        "full_time": 29
+      },
+      "contract_type_breakdown": {
+        "unspecified": 88,
+        "contract": 1,
+        "permanent": 7
+      },
+      "top_companies": [
+        {
+          "name": "Grafana Labs",
+          "count": 6,
+          "share": 0.0625
+        },
+        {
+          "name": "Elastic",
+          "count": 6,
+          "share": 0.0625
+        },
+        {
+          "name": "Maximus",
+          "count": 5,
+          "share": 0.0521
+        },
+        {
+          "name": "InfoVision, Inc.",
+          "count": 3,
+          "share": 0.0312
+        },
+        {
+          "name": "Veryable Inc",
+          "count": 2,
+          "share": 0.0208
+        },
+        {
+          "name": "Photon",
+          "count": 2,
+          "share": 0.0208
+        },
+        {
+          "name": "AQUA Information Systems, Inc.",
+          "count": 2,
+          "share": 0.0208
+        },
+        {
+          "name": "3S Business Corporation Inc.",
+          "count": 2,
+          "share": 0.0208
+        }
+      ],
+      "top_locations": [
+        {
+          "name": "Highland Park, Dallas",
+          "count": 28,
+          "share": 0.2917
+        },
+        {
+          "name": "Bee Cave, Travis County",
+          "count": 10,
+          "share": 0.1042
+        },
+        {
+          "name": "Austin, Travis County",
+          "count": 8,
+          "share": 0.0833
+        },
+        {
+          "name": "Plano, Collin County",
+          "count": 7,
+          "share": 0.0729
+        },
+        {
+          "name": "Irving, Dallas",
+          "count": 6,
+          "share": 0.0625
+        },
+        {
+          "name": "Trammells, Harris County",
+          "count": 5,
+          "share": 0.0521
+        },
+        {
+          "name": "Fort Worth, Tarrant County",
+          "count": 4,
+          "share": 0.0417
+        },
+        {
+          "name": "Tarrytown, Travis County",
+          "count": 3,
+          "share": 0.0312
+        }
+      ],
+      "top_categories": [
+        {
+          "name": "IT Jobs",
+          "count": 89,
+          "share": 0.9271
+        },
+        {
+          "name": "Engineering Jobs",
+          "count": 7,
+          "share": 0.0729
+        }
+      ],
+      "top_skills": [
+        {
+          "name": "Java",
+          "count": 29,
+          "share": 0.3021
+        },
+        {
+          "name": "Python",
+          "count": 17,
+          "share": 0.1771
+        },
+        {
+          "name": "AWS",
+          "count": 12,
+          "share": 0.125
+        },
+        {
+          "name": "LLM / GenAI",
+          "count": 8,
+          "share": 0.0833
+        },
+        {
+          "name": "React",
+          "count": 6,
+          "share": 0.0625
+        },
+        {
+          "name": "SQL",
+          "count": 4,
+          "share": 0.0417
+        },
+        {
+          "name": "TypeScript",
+          "count": 4,
+          "share": 0.0417
+        },
+        {
+          "name": "Kafka",
+          "count": 3,
+          "share": 0.0312
+        },
+        {
+          "name": "Agile",
+          "count": 3,
+          "share": 0.0312
+        },
+        {
+          "name": "RAG",
+          "count": 3,
+          "share": 0.0312
+        },
+        {
+          "name": "Azure",
+          "count": 3,
+          "share": 0.0312
+        },
+        {
+          "name": "CI/CD",
+          "count": 2,
+          "share": 0.0208
+        }
+      ]
+    },
+    "confidence": {
+      "score": 0.69,
+      "level": "medium",
+      "factors": {
+        "sample_size": 1.0,
+        "salary_coverage": 0.848,
+        "reported_salary_ratio": 0.211,
+        "employer_disclosure_rate": 0.125,
+        "fetch_health": 1.0
+      },
+      "warnings": [
+        "45/57 salary figures are Adzuna-predicted estimates (employer pay disclosure: 12.5%)."
+      ]
+    },
+    "sample_postings": [
+      {
+        "id": "6000659081",
+        "title": "Backend Engineer: Senior 1",
+        "company": "Cowen Enterprises Group",
+        "location": "Texas, US",
+        "salary_min": 130000.0,
+        "salary_max": 170000.0,
+        "salary_is_predicted": false,
+        "is_remote": true,
+        "created": "2026-12-12T00:49:54Z",
+        "redirect_url": "https://www.adzuna.com/details/6000659081?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5999464681",
+        "title": "Remote Backend Engineer (Python/FastAPI)",
+        "company": "Turing",
+        "location": "Haslet, Tarrant County",
+        "salary_min": 416000.0,
+        "salary_max": 624000.0,
+        "salary_is_predicted": false,
+        "is_remote": true,
+        "created": "2026-12-11T06:15:03Z",
+        "redirect_url": "https://www.adzuna.com/details/5999464681?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5998797002",
+        "title": "Senior Backend Developer",
+        "company": "Maximus",
+        "location": "San Antonio, Bexar County",
+        "salary_min": 135000.0,
+        "salary_max": 165000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-10T20:19:05Z",
+        "redirect_url": "https://www.adzuna.com/details/5998797002?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5998796980",
+        "title": "Backend Software Developer",
+        "company": "Maximus",
+        "location": "Galena Park, Harris County",
+        "salary_min": 120000.0,
+        "salary_max": 150000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-10T20:19:05Z",
+        "redirect_url": "https://www.adzuna.com/details/5998796980?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5998796990",
+        "title": "Backend Software Developer",
+        "company": "Maximus",
+        "location": "Highland Park, Dallas",
+        "salary_min": 120000.0,
+        "salary_max": 150000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-10T20:19:05Z",
+        "redirect_url": "https://www.adzuna.com/details/5998796990?utm_medium=api&utm_source=f1c3f6fd"
+      }
+    ]
+  },
+  "brief": {
+    "headline": "Texas Backend Engineer Market: Active Demand, Medium Confidence",
+    "hiring_outlook": "Competitive",
+    "executive_summary": "The unrestricted Texas search analyzed 96 unique postings (100 fetched; 303 total Adzuna market listings). Hiring activity is recent, with 51 postings in the last 7 days. The salary median is $135,000, based on 57 postings with salary data; confidence is medium (0.69).",
+    "compensation_insights": [
+      "Among 57 of 96 unique postings with salary data, the median is $135,000; the 25th\u201375th percentile range is $111,609\u2013$159,235, and the 10th\u201390th percentile range is $90,713\u2013$194,460.",
+      "The salary values span $52,832\u2013$520,000; the employer-reported median is $150,000.",
+      "Salary disclosure mix: 12 employer-reported and 45 Adzuna-predicted figures; 39 postings have no salary data."
+    ],
+    "demand_and_hiring_signals": [
+      "The search returned 303 total Adzuna market listings; 100 were fetched and 96 remained after deduplication. There were 4 duplicates (4.0%).",
+      "The search was unrestricted by remote status (remote_only=false): 4 postings are marked remote, a 4.17% share.",
+      "Posting recency: 51 within 7 days, 23 in days 8\u201314, 22 in days 15\u201330, and 0 older than 30 days.",
+      "The fetched volume is concentrated in IT Jobs (89 postings) versus Engineering Jobs (7)."
+    ],
+    "skill_and_employer_landscape": [
+      "Most-listed skills: Java (29), Python (17), AWS (12), LLM / GenAI (8), and React (6); SQL and TypeScript appear in 4 postings each.",
+      "Leading employers by posting count: Grafana Labs (6), Elastic (6), Maximus (5), and InfoVision, Inc. (3).",
+      "Leading listed locations: Highland Park, Dallas (28); Bee Cave, Travis County (10); Austin, Travis County (8); and Plano, Collin County (7)."
+    ],
+    "caveats_and_confidence": [
+      "Confidence is medium, score 0.69.",
+      "Salary data covers 57 of 96 unique postings: 12 employer-reported, 45 Adzuna-predicted, and 39 missing or excluded from salary analysis.",
+      "Confidence warning: 45/57 salary figures are Adzuna-predicted estimates (employer pay disclosure: 12.5%).",
+      "No fetch errors were reported.",
+      "No search broadening occurred (retry_count=0); effective location remained Texas."
+    ],
+    "recommended_actions": [
+      "Prioritize Java, Python, and AWS experience in sourcing and screening, as these are the most frequently listed skills.",
+      "Consider LLM / GenAI experience as a differentiator where relevant; it appears in 8 postings.",
+      "Use the $135,000 observed median as a market reference, while validating offers against the employer-reported median of $150,000 and treating predicted estimates cautiously.",
+      "Focus initial outreach on the Dallas-area and Austin-area locations represented most often in the listings; confirm work-location preferences because the search was not remote-only."
+    ]
+  },
+  "fetch_errors": []
+}

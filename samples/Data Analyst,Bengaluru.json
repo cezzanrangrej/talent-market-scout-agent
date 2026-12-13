@@ -1,0 +1,362 @@
+{
+  "generated_at": "2026-12-13T05:50:25.948927+00:00",
+  "mode": "live",
+  "raw_query": "Data Analyst,Bengaluru",
+  "user_clarification": null,
+  "user_preferences": {
+    "preferred_currency": null,
+    "preferred_country": null,
+    "preferred_location": null,
+    "remote_only": null
+  },
+  "retry_count": 0,
+  "effective_location": "Bengaluru",
+  "parsed_query": {
+    "role": "Data Analyst",
+    "keywords": [],
+    "location": "Bengaluru",
+    "country": "in",
+    "remote_only": false,
+    "seniority": "unspecified",
+    "employment_type": "unspecified",
+    "max_days_old": 30,
+    "results_per_query": 50,
+    "ambiguity_reasons": [],
+    "is_job_query": true,
+    "off_topic_reason": null,
+    "requested_currency": null,
+    "remember_preference": false
+  },
+  "search_plan": {
+    "rationale": "[{'arguments': '{\"what\": \"Data Analyst\", \"where\": \"Bengaluru\", \"country\": \"in\", \"results_per_page\": 50, \"max_days_old\": 30, \"page\": 1, \"full_time\": null, \"permanent\": null, \"contract\": null}', 'call_id': 'call_4829ec07c4194abd8ee664568aee2e16', 'name': 'search_adzuna_jobs', 'type': 'function_call', 'id': 'fc_031f1794b8c242bf006b1e3214cc0087d09fd11cc0e0a27adb', 'status': 'completed'}, {'arguments': '{\"what\": \"Data Analyst\", \"where\": \"Bengaluru\", \"country\": \"in\", \"results_per_page\": 50, \"max_days_old\": 30, \"page\": 2, \"full_time\": null, \"permanent\": null, \"contract\": null}', 'call_id': 'call_c2096205ee364e7dbbf958e7b18f2385', 'name': 'search_adzuna_jobs', 'type': 'function_call', 'id': 'fc_031f1794b8c242bf006b1e3215394887d09caa75565d77cd1c', 'status': 'completed'}]",
+    "queries": [
+      {
+        "label": "data_analyst_page_1",
+        "country": "in",
+        "what": "Data Analyst",
+        "where": "Bengaluru",
+        "results_per_page": 50,
+        "max_days_old": 30,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 1
+      },
+      {
+        "label": "data_analyst_page_2",
+        "country": "in",
+        "what": "Data Analyst",
+        "where": "Bengaluru",
+        "results_per_page": 50,
+        "max_days_old": 30,
+        "full_time": null,
+        "permanent": null,
+        "contract": null,
+        "page": 2
+      }
+    ]
+  },
+  "analytics": {
+    "salary": {
+      "currency": "INR",
+      "native_currency": null,
+      "fx_rate_applied": null,
+      "reported_count": 5,
+      "predicted_count": 0,
+      "total_with_salary": 5,
+      "missing_count": 93,
+      "suspicious_low_count": 0,
+      "coverage_ratio": 0.051,
+      "min": 600000.0,
+      "p10": 800000.0,
+      "p25": 1100000.0,
+      "median": 1450000.0,
+      "mean": 1340000.0,
+      "p75": 1600000.0,
+      "p90": 1810000.0,
+      "max": 1950000.0,
+      "iqr": 500000.0,
+      "reported_median": 1450000.0
+    },
+    "volume": {
+      "total_api_count": 201,
+      "fetched_count": 100,
+      "deduped_count": 98,
+      "duplicate_count": 2,
+      "duplicate_rate": 0.02,
+      "remote_count": 0,
+      "remote_share": 0.0,
+      "recency_7d": 30,
+      "recency_14d": 31,
+      "recency_15_30d": 37,
+      "recency_30d_plus": 0,
+      "contract_time_breakdown": {
+        "unspecified": 50,
+        "full_time": 48
+      },
+      "contract_type_breakdown": {
+        "unspecified": 90,
+        "permanent": 5,
+        "contract": 3
+      },
+      "top_companies": [
+        {
+          "name": "Amazon",
+          "count": 7,
+          "share": 0.0714
+        },
+        {
+          "name": "Eurofins GSC IT DC",
+          "count": 3,
+          "share": 0.0306
+        },
+        {
+          "name": "Brillio",
+          "count": 3,
+          "share": 0.0306
+        },
+        {
+          "name": "ADCI - Karnataka",
+          "count": 3,
+          "share": 0.0306
+        },
+        {
+          "name": "Smiths Detection",
+          "count": 2,
+          "share": 0.0204
+        },
+        {
+          "name": "India\u2019s first online school",
+          "count": 2,
+          "share": 0.0204
+        },
+        {
+          "name": "Euromonitor",
+          "count": 2,
+          "share": 0.0204
+        },
+        {
+          "name": "JPMorganChase",
+          "count": 2,
+          "share": 0.0204
+        }
+      ],
+      "top_locations": [
+        {
+          "name": "Bangalore, Karnataka",
+          "count": 89,
+          "share": 0.9082
+        },
+        {
+          "name": "Richmond Town, Bangalore",
+          "count": 4,
+          "share": 0.0408
+        },
+        {
+          "name": "Indiranagar, Bangalore",
+          "count": 1,
+          "share": 0.0102
+        },
+        {
+          "name": "Ramakrishna Hegde Nagar, Bangalore",
+          "count": 1,
+          "share": 0.0102
+        },
+        {
+          "name": "Koramangala, Bangalore",
+          "count": 1,
+          "share": 0.0102
+        },
+        {
+          "name": "Rameshnagar, Bangalore",
+          "count": 1,
+          "share": 0.0102
+        },
+        {
+          "name": "Kenchanahalli, Bangalore",
+          "count": 1,
+          "share": 0.0102
+        }
+      ],
+      "top_categories": [
+        {
+          "name": "IT Jobs",
+          "count": 80,
+          "share": 0.8163
+        },
+        {
+          "name": "Accounting & Finance Jobs",
+          "count": 6,
+          "share": 0.0612
+        },
+        {
+          "name": "Scientific & QA Jobs",
+          "count": 2,
+          "share": 0.0204
+        },
+        {
+          "name": "Customer Services Jobs",
+          "count": 2,
+          "share": 0.0204
+        },
+        {
+          "name": "Teaching Jobs",
+          "count": 1,
+          "share": 0.0102
+        }
+      ],
+      "top_skills": [
+        {
+          "name": "SQL",
+          "count": 8,
+          "share": 0.0816
+        },
+        {
+          "name": "Python",
+          "count": 5,
+          "share": 0.051
+        },
+        {
+          "name": "Azure",
+          "count": 5,
+          "share": 0.051
+        },
+        {
+          "name": "AWS",
+          "count": 3,
+          "share": 0.0306
+        },
+        {
+          "name": "Agile",
+          "count": 1,
+          "share": 0.0102
+        },
+        {
+          "name": "MLOps",
+          "count": 1,
+          "share": 0.0102
+        },
+        {
+          "name": "LLM / GenAI",
+          "count": 1,
+          "share": 0.0102
+        },
+        {
+          "name": "Spark",
+          "count": 1,
+          "share": 0.0102
+        }
+      ]
+    },
+    "confidence": {
+      "score": 0.576,
+      "level": "medium",
+      "factors": {
+        "sample_size": 1.0,
+        "salary_coverage": 0.073,
+        "reported_salary_ratio": 1.0,
+        "employer_disclosure_rate": 0.051,
+        "fetch_health": 1.0
+      },
+      "warnings": [
+        "Low total salary coverage (5%); compensation bands may skew."
+      ]
+    },
+    "sample_postings": [
+      {
+        "id": "5997996462",
+        "title": "Senior Data Analyst",
+        "company": "Scripbox",
+        "location": "Richmond Town, Bangalore",
+        "salary_min": 1100000.0,
+        "salary_max": 1800000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-10T20:50:04Z",
+        "redirect_url": "https://www.adzuna.in/details/5997996462?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5993596793",
+        "title": "Data Operation Analyst",
+        "company": "Acme Services Private Limited",
+        "location": "Richmond Town, Bangalore",
+        "salary_min": 1900000.0,
+        "salary_max": 2000000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-08T00:28:53Z",
+        "redirect_url": "https://www.adzuna.in/details/5993596793?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5987233012",
+        "title": "Sr. Data Analyst",
+        "company": "Time Hack Consulting",
+        "location": "Bangalore, Karnataka",
+        "salary_min": 1200000.0,
+        "salary_max": 2000000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-12-03T09:40:21Z",
+        "redirect_url": "https://www.adzuna.in/details/5987233012?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5967974292",
+        "title": "Business Analyst Data Analyst JobID JC0015828",
+        "company": "WLEN WorldJobs LLP",
+        "location": "Bangalore, Karnataka",
+        "salary_min": 600000.0,
+        "salary_max": 600000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-16T22:16:20Z",
+        "redirect_url": "https://www.adzuna.in/details/5967974292?utm_medium=api&utm_source=f1c3f6fd"
+      },
+      {
+        "id": "5964494066",
+        "title": "Clinical Data Analyst",
+        "company": "HyrHub",
+        "location": "Bangalore, Karnataka",
+        "salary_min": 700000.0,
+        "salary_max": 1500000.0,
+        "salary_is_predicted": false,
+        "is_remote": false,
+        "created": "2026-11-13T18:33:17Z",
+        "redirect_url": "https://www.adzuna.in/details/5964494066?utm_medium=api&utm_source=f1c3f6fd"
+      }
+    ]
+  },
+  "brief": {
+    "headline": "Bengaluru Data Analyst Market: Active Demand, Limited Salary Coverage",
+    "hiring_outlook": "Competitive",
+    "executive_summary": "The unrestricted Bengaluru search returned 201 total Adzuna market listings; 100 were fetched and 98 unique postings analyzed. Recent listings are substantial, with 30 in the 7-day bucket and 31 in the 14-day bucket. The salary median is \u20b91,450,000, based on only 5 postings with salary information out of 98, so treat the benchmark cautiously. Confidence is medium (0.576).",
+    "compensation_insights": [
+      "The median salary among the 5 postings with salary data is \u20b91,450,000; the reported range is \u20b9600,000\u2013\u20b91,950,000.",
+      "Salary quartiles are \u20b91,100,000 at p25 and \u20b91,600,000 at p75; the interquartile range is \u20b9500,000.",
+      "All 5 salary entries are employer-reported and 0 are predicted. Salary is missing for 93 of 98 unique postings, so coverage is limited."
+    ],
+    "demand_and_hiring_signals": [
+      "The search found 201 total Adzuna listings; 100 were fetched, yielding 98 unique postings and 2 duplicates (2% duplicate rate).",
+      "Posting recency: 30 in the 7-day bucket, 31 in the 14-day bucket, 37 aged 15\u201330 days, and 0 older than 30 days.",
+      "No postings were marked remote (0; 0% share). The search was unrestricted, not limited to on-site roles.",
+      "Contract-time data lists 48 full-time and 50 unspecified postings; contract-type data lists 5 permanent, 3 contract, and 90 unspecified."
+    ],
+    "skill_and_employer_landscape": [
+      "Most frequently listed skills: SQL (8 postings), Python (5), Azure (5), and AWS (3); Agile, MLOps, LLM / GenAI, and Spark each appear once.",
+      "Top listed employers are Amazon (7), Eurofins GSC IT DC (3), Brillio (3), and ADCI - Karnataka (3); Smiths Detection, India\u2019s first online school, Euromonitor, and JPMorganChase each have 2.",
+      "The leading location is Bangalore, Karnataka (89 postings), followed by Richmond Town, Bangalore (4). Indiranagar, Ramakrishna Hegde Nagar, Koramangala, Rameshnagar, and Kenchanahalli each have 1."
+    ],
+    "caveats_and_confidence": [
+      "Confidence is medium, with a score of 0.576. The stated confidence warning is: \u201cLow total salary coverage (5%); compensation bands may skew.\u201d",
+      "Salary sample: 5 of 98 unique postings have salary data; 5 are employer-reported, 0 are predicted, and 93 are missing salary information.",
+      "The search used Bengaluru as the effective location and was not broadened (retry_count: 0).",
+      "No fetch errors were reported."
+    ],
+    "recommended_actions": [
+      "Use \u20b91,450,000 as a provisional reference point rather than a definitive market benchmark, and validate compensation expectations directly with candidates because only 5 postings disclose salary.",
+      "Prioritize sourcing around SQL, Python, Azure, and AWS, the most frequently observed skills in this posting set.",
+      "Target the Bengaluru area, especially Bangalore, Karnataka, while including Richmond Town and other listed localities.",
+      "Clarify work arrangement and employment type early: no postings were marked remote, and most contract-type entries were unspecified."
+    ]
+  },
+  "fetch_errors": []
+}
