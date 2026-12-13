@@ -27,7 +27,7 @@ A few choices shape how it behaves:
 - **It widens the search when results are thin.** With fewer than 15 unique postings, it retries up to twice: first by dropping the seniority filter and looking back 90 days, then by expanding from the city to the state or country. Bad credentials (401/403) don't trigger retries.
 - **It remembers your currency.** The preference is saved per `user_id` using LangGraph's `InMemoryStore`.
  
-You can use it from the terminal (a Rich CLI in `app.py`) or in the browser (FastAPI with SSE, in `src/api.py` and `frontend/`).
+You can use it from the terminal (a Rich CLI in `app.py`) or in the browser (Streamlit in `streamlit_app.py`, or FastAPI with SSE in `src/api.py` and `frontend/`).
  
 ## Setup
  
@@ -52,7 +52,13 @@ python app.py -q "Senior Backend Engineer in Bengaluru" --show-trace
 python app.py -q "Data Engineer in Hyderabad" --user-id alice --currency USD --save-prefix out/data_hyd
 ```
  
-**In the browser:**
+**In the browser (Streamlit):**
+
+```powershell
+streamlit run streamlit_app.py
+```
+
+**In the browser (FastAPI + SSE):**
  
 ```powershell
 uvicorn src.api:app --host 127.0.0.1 --port 8000

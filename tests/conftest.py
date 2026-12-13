@@ -27,11 +27,14 @@ _ENV_VARS_TO_ISOLATE = (
 @pytest.fixture(autouse=True)
 def isolate_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Prevent tests from reading real .env credentials or hitting live APIs unexpectedly."""
+    import dotenv
+
     import app as cli_app
     import src.api as api_mod
 
     for var in _ENV_VARS_TO_ISOLATE:
         monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: False)
     monkeypatch.setattr(cli_app, "load_dotenv", lambda *args, **kwargs: False)
     monkeypatch.setattr(api_mod, "load_dotenv", lambda *args, **kwargs: False)
 
