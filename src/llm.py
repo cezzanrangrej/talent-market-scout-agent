@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any, Callable, TypeVar
 
 from langchain_core.runnables import Runnable, RunnableLambda
@@ -15,9 +14,15 @@ from openai import (
 )
 from pydantic import BaseModel
 
-DEFAULT_LLM_MODEL = "gpt-4o-mini"
-DEFAULT_FALLBACK_LLM_MODEL = "gpt-4o"
-_DISABLED_FALLBACK_VALUES = {"none", "off", "false", "disabled", "0"}
+from src.config import (
+    DEFAULT_FALLBACK_LLM_MODEL,
+    DEFAULT_LLM_MODEL,
+    get_openai_api_key,
+    get_openai_fallback_credentials,
+    get_openai_fallback_model,
+    get_openai_model,
+    is_placeholder,
+)
 _NON_RETRYABLE_LLM_ERRORS = (
     AuthenticationError,
     PermissionDeniedError,
@@ -26,11 +31,6 @@ _NON_RETRYABLE_LLM_ERRORS = (
 )
 _LLM_RETRY_EXPONENTIAL_JITTER = {"multiplier": 0.2, "max": 2.0, "jitter": 0.2}
 _T = TypeVar("_T")
-
-
-def _is_placeholder(value: str) -> bool:
-    lowered = value.strip().lower()
-    return not lowered or lowered.startswith("your_") or "placeholder" in lowered
 
 
 def _model_label(llm: Any) -> str:
@@ -44,51 +44,34 @@ def _is_retryable_llm_error(exc: BaseException) -> bool:
 
 def _resolve_fallback_model_name(primary_model: str) -> str | None:
     """Pick a distinct fallback OpenAI model name unless explicitly disabled."""
-    raw_fallback = os.getenv("OPENAI_FALLBACK_MODEL") or os.getenv("LLM_FALLBACK_MODEL") or ""
-    cleaned = raw_fallback.strip()
-    if cleaned.lower() in _DISABLED_FALLBACK_VALUES:
-        return None
-    if cleaned and not _is_placeholder(cleaned):
-        candidate = cleaned
-    else:
-        candidate = DEFAULT_FALLBACK_LLM_MODEL if primary_model == DEFAULT_LLM_MODEL else DEFAULT_LLM_MODEL
-    if candidate == primary_model:
-        return None
-    return candidate
+    return get_openai_fallback_model(primary_model)
 
 
 def _get_llm(mock_mode: bool = False) -> ChatOpenAI | None:
     """Return configured ChatOpenAI client unless mock_mode is active or key is absent."""
     if mock_mode:
         return None
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    if _is_placeholder(api_key):
+    api_key = get_openai_api_key()
+    if is_placeholder(api_key):
         return None
-    model = (
-        os.getenv("OPENAI_MODEL")
-        or os.getenv("LLM_MODEL")
-        or DEFAULT_LLM_MODEL
-    ).strip()
-    return ChatOpenAI(model=model, max_retries=2)
+    return ChatOpenAI(model=get_openai_model(), max_retries=2)
 
 
 def _get_fallback_llm(primary_llm: Any, mock_mode: bool = False) -> ChatOpenAI | None:
     """Return secondary ChatOpenAI fallback client when configured and distinct from primary."""
     if mock_mode or primary_llm is None or not isinstance(primary_llm, ChatOpenAI):
         return None
-    api_key = (os.getenv("OPENAI_FALLBACK_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip()
-    if _is_placeholder(api_key):
+    api_key, explicit_base_url = get_openai_fallback_credentials()
+    if not api_key:
         return None
     fallback_model = _resolve_fallback_model_name(_model_label(primary_llm))
     if not fallback_model:
         return None
 
     kwargs: dict[str, Any] = {"model": fallback_model, "max_retries": 2}
-    explicit_key = os.getenv("OPENAI_FALLBACK_API_KEY", "").strip()
-    if explicit_key and not _is_placeholder(explicit_key):
-        kwargs["api_key"] = explicit_key
-    explicit_base_url = os.getenv("OPENAI_FALLBACK_BASE_URL", "").strip()
-    if explicit_base_url and not _is_placeholder(explicit_base_url):
+    if api_key != get_openai_api_key():
+        kwargs["api_key"] = api_key
+    if explicit_base_url:
         kwargs["base_url"] = explicit_base_url
     return ChatOpenAI(**kwargs)
 

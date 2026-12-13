@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import uuid
 from pathlib import Path
@@ -19,10 +18,16 @@ from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
+from src.adzuna import normalize_country_code
 from src.analytics import normalize_currency_code
+from src.config import (
+    get_default_country,
+    get_server_host_port,
+    has_adzuna_credentials,
+    is_mock_mode_env,
+)
 from src.graph import MAX_BROADEN_RETRIES, MIN_POSTINGS_THRESHOLD, build_graph
 from src.nodes import get_user_preferences, save_user_preferences
-from src.tools import normalize_country_code
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -70,21 +75,6 @@ class PreferenceUpdateRequest(BaseModel):
     preferred_currency: str | None = None
     preferred_country: str | None = None
     remote_only: bool | None = None
-
-
-def _env_mock_default() -> bool:
-    return os.getenv("SCOUT_MOCK_MODE", "").strip().lower() in {"1", "true", "yes"}
-
-
-def _is_placeholder(value: str) -> bool:
-    lowered = value.strip().lower()
-    return not lowered or lowered.startswith("your_") or "placeholder" in lowered
-
-
-def _has_adzuna_credentials() -> bool:
-    app_id = os.getenv("ADZUNA_APP_ID", "").strip()
-    app_key = os.getenv("ADZUNA_APP_KEY", "").strip()
-    return not _is_placeholder(app_id) and not _is_placeholder(app_key)
 
 
 def _country_label(country_code: str) -> str:
@@ -181,7 +171,7 @@ def _build_complete_payload(
 ) -> dict[str, Any]:
     parsed_query = state.get("parsed_query") or {}
     raw_query = str(state.get("raw_query") or "")
-    country = str(parsed_query.get("country") or os.getenv("ADZUNA_DEFAULT_COUNTRY", "us"))
+    country = str(parsed_query.get("country") or get_default_country())
 
     broaden_summary = "; ".join(broaden_changes) if broaden_changes else ""
     if not broaden_summary and int(state.get("retry_count") or 0) > 0:
@@ -281,7 +271,7 @@ def _stream_graph_execution(
                 intake_update = chunk["intake"] or {}
                 parsed_q = intake_update.get("parsed_query") or {}
                 scouting_label = _build_display_title(parsed_q, display_query)
-                country = str(parsed_q.get("country") or os.getenv("ADZUNA_DEFAULT_COUNTRY", "us"))
+                country = str(parsed_q.get("country") or get_default_country())
                 yield _sse_event(
                     "step",
                     {"id": "intake", "title": "Read your request", "subtitle": None, "status": "done"},
@@ -486,14 +476,14 @@ def create_app(
 
     @application.get("/api/config")
     def get_config() -> JSONResponse:
-        default_country = normalize_country_code(os.getenv("ADZUNA_DEFAULT_COUNTRY", "us"))
-        mock_default = _env_mock_default()
+        default_country = normalize_country_code(get_default_country())
+        mock_default = is_mock_mode_env()
         return JSONResponse(
             {
                 "country_code": default_country,
                 "country_label": _country_label(default_country),
                 "mock_default": mock_default,
-                "has_adzuna_keys": _has_adzuna_credentials(),
+                "has_adzuna_keys": has_adzuna_credentials(),
                 "data_source_label": _format_data_source_label(default_country, mock_default),
                 "min_postings_threshold": MIN_POSTINGS_THRESHOLD,
                 "max_broaden_retries": MAX_BROADEN_RETRIES,
@@ -550,7 +540,7 @@ def create_app(
         if not query:
             raise HTTPException(status_code=400, detail="Query must not be empty.")
 
-        use_mock = _env_mock_default() if req.mock_mode is None else bool(req.mock_mode)
+        use_mock = is_mock_mode_env() if req.mock_mode is None else bool(req.mock_mode)
         user_id = (req.user_id or "default").strip() or "default"
         thread_id = f"scout-{uuid.uuid4().hex[:8]}"
         initial_state: dict[str, Any] = {
@@ -593,7 +583,7 @@ def create_app(
         snap_cfg = dict((snapshot.config or {}).get("configurable") or {})
         user_id = str(snap_cfg.get("user_id") or "default").strip() or "default"
         raw_query = str(state_vals.get("raw_query") or "")
-        use_mock = bool(state_vals.get("mock_mode", _env_mock_default()))
+        use_mock = bool(state_vals.get("mock_mode", is_mock_mode_env()))
         return StreamingResponse(
             _stream_graph_execution(
                 graph=graph,
@@ -617,8 +607,7 @@ app = create_app()
 def main() -> None:
     import uvicorn
 
-    host = os.getenv("HOST", "127.0.0.1")
-    port = int(os.getenv("PORT", "8000"))
+    host, port = get_server_host_port()
     uvicorn.run("src.api:app", host=host, port=port, reload=False)
 
 

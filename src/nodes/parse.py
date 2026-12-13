@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from typing import Any, Optional
 
@@ -12,7 +11,9 @@ from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 
 from src import llm as llm_client
+from src.adzuna import COUNTRY_ALIASES, normalize_country_code
 from src.analytics import normalize_currency_code
+from src.config import get_default_country, get_max_results_per_query
 from src.nodes.memory import (
     _extract_and_strip_currency_cue,
     _extract_user_id,
@@ -20,7 +21,6 @@ from src.nodes.memory import (
     save_user_preferences,
 )
 from src.state import AgentState, ParsedQuery, UserPreferences
-from src.tools import COUNTRY_ALIASES, normalize_country_code
 
 GENERIC_ROLE_WORDS = {
     "job",
@@ -278,7 +278,7 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
     lowered = cleaned.lower()
 
     country = _infer_country_from_text(cleaned, default_country=default_country)
-    default_results = int(os.getenv("SCOUT_MAX_RESULTS_PER_QUERY", "50") or "50")
+    default_results = get_max_results_per_query()
     if requested_currency and not _has_hiring_intent(cleaned):
         return ParsedQuery(
             role="",
@@ -435,7 +435,7 @@ def intake_node(
         stored_prefs = UserPreferences.model_validate(state["user_preferences"])
 
     default_country = stored_prefs.preferred_country or normalize_country_code(
-        os.getenv("ADZUNA_DEFAULT_COUNTRY", "us")
+        get_default_country()
     )
 
     combined_query = raw_query

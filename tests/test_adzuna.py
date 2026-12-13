@@ -1,4 +1,4 @@
-"""Unit tests for Adzuna tools, retry logic, normalization, and deduplication."""
+"""Unit tests for Adzuna client, retry logic, normalization, and deduplication."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from src.tools import (
+from src.adzuna import (
     AdzunaConfigError,
     AdzunaRequestError,
     AdzunaTransientError,
@@ -105,7 +105,7 @@ def test_http_get_adzuna_retries_transient_then_succeeds() -> None:
     resp_ok = MagicMock(status_code=200)
     resp_ok.json.return_value = {"count": 5, "results": []}
 
-    with patch("src.tools.requests.get", side_effect=[resp_429, resp_ok]) as mock_get:
+    with patch("src.adzuna.requests.get", side_effect=[resp_429, resp_ok]) as mock_get:
         data = _http_get_adzuna("https://api.adzuna.com/test", params={"what": "ml"})
         assert data == {"count": 5, "results": []}
         assert mock_get.call_count == 2
@@ -113,20 +113,20 @@ def test_http_get_adzuna_retries_transient_then_succeeds() -> None:
 
 def test_http_get_adzuna_fails_fast_on_auth_and_bad_request() -> None:
     resp_401 = MagicMock(status_code=401, text="Unauthorized")
-    with patch("src.tools.requests.get", return_value=resp_401) as mock_get:
+    with patch("src.adzuna.requests.get", return_value=resp_401) as mock_get:
         with pytest.raises(AdzunaConfigError):
             _http_get_adzuna("https://api.adzuna.com/test", params={})
         assert mock_get.call_count == 1
 
     resp_400 = MagicMock(status_code=400, text="Bad query")
-    with patch("src.tools.requests.get", return_value=resp_400) as mock_get:
+    with patch("src.adzuna.requests.get", return_value=resp_400) as mock_get:
         with pytest.raises(AdzunaRequestError):
             _http_get_adzuna("https://api.adzuna.com/test", params={})
         assert mock_get.call_count == 1
 
 
 def test_http_get_adzuna_retries_timeout_and_exhausts() -> None:
-    with patch("src.tools.requests.get", side_effect=requests.Timeout("timed out")) as mock_get:
+    with patch("src.adzuna.requests.get", side_effect=requests.Timeout("timed out")) as mock_get:
         with pytest.raises(AdzunaTransientError):
             _http_get_adzuna("https://api.adzuna.com/test", params={})
         assert mock_get.call_count == 3

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
@@ -17,9 +16,8 @@ from tenacity import (
     wait_exponential,
 )
 
+from src.config import ADZUNA_BASE_URL, get_adzuna_credentials, is_mock_mode_env
 from src.state import JobPosting
-
-ADZUNA_BASE_URL = "https://api.adzuna.com/v1/api/jobs"
 
 SUPPORTED_COUNTRIES: set[str] = {
     "at",
@@ -458,11 +456,7 @@ def fetch_adzuna_jobs(
 ) -> dict[str, Any]:
     """Query Adzuna Jobs Search API (or mock fixture) and return normalized jobs + count."""
     norm_country = normalize_country_code(country)
-    use_mock = mock_mode or os.getenv("SCOUT_MOCK_MODE", "").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-    }
+    use_mock = mock_mode or is_mock_mode_env()
 
     if use_mock:
         payload = generate_mock_adzuna_response(
@@ -473,8 +467,7 @@ def fetch_adzuna_jobs(
             page=page,
         )
     else:
-        app_id = os.getenv("ADZUNA_APP_ID", "").strip()
-        app_key = os.getenv("ADZUNA_APP_KEY", "").strip()
+        app_id, app_key = get_adzuna_credentials()
         if not app_id or not app_key:
             raise AdzunaConfigError(
                 "Missing ADZUNA_APP_ID or ADZUNA_APP_KEY in environment/.env. "

@@ -16,7 +16,7 @@ from src.state import (
     SalaryStats,
     VolumeMetrics,
 )
-from src.tools import COUNTRY_CURRENCY, normalize_country_code
+from src.adzuna import COUNTRY_CURRENCY, normalize_country_code
 
 # Reject extreme/junk salary ranges (e.g., ₹1L–₹35L => 35x spread) and tiny samples for medians.
 MAX_SALARY_SPREAD_RATIO = 3.0

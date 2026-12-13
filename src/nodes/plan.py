@@ -10,7 +10,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 
 from src import llm as llm_client
 from src.state import AgentState, ParsedQuery, SearchPlan, SearchQuerySpec
-from src.tools import normalize_country_code, search_adzuna_jobs
+from src.adzuna import normalize_country_code, search_adzuna_jobs
 
 
 def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:

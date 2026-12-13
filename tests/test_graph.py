@@ -136,7 +136,7 @@ def test_graph_broaden_loop_caps_at_two_retries(monkeypatch) -> None:
 def test_graph_skips_broaden_and_reports_auth_error_on_config_error(monkeypatch) -> None:
     from src.nodes import search as search_nodes
     from src.graph import build_graph
-    from src.tools import AdzunaConfigError
+    from src.adzuna import AdzunaConfigError
 
     calls = {"count": 0}
 
@@ -170,7 +170,7 @@ def test_plan_node_uses_bind_tools_and_fetch_invokes_tool(monkeypatch) -> None:
 
     from src import nodes
     from src import llm as llm_client
-    from src.tools import search_adzuna_jobs
+    from src.adzuna import search_adzuna_jobs
 
     bound_Record: dict[str, object] = {}
 

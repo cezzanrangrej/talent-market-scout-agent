@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import Literal
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -11,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.store.base import BaseStore
 from langgraph.store.memory import InMemoryStore
 
+from src.config import MAX_BROADEN_RETRIES, get_min_postings_threshold
 from src.nodes import (
     analyze_node,
     brief_node,
@@ -23,8 +23,7 @@ from src.nodes import (
 )
 from src.state import AgentState
 
-MIN_POSTINGS_THRESHOLD = int(os.getenv("SCOUT_MIN_POSTINGS", "15") or "15")
-MAX_BROADEN_RETRIES = 2
+MIN_POSTINGS_THRESHOLD = get_min_postings_threshold()
 
 
 def route_after_intake(state: AgentState) -> Literal["clarify", "plan", "reject"]:
