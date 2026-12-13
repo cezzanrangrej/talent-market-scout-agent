@@ -22,7 +22,6 @@ from pydantic import BaseModel, Field
 from src.analytics import normalize_currency_code
 from src.graph import MAX_BROADEN_RETRIES, MIN_POSTINGS_THRESHOLD, build_graph
 from src.nodes import get_user_preferences, save_user_preferences
-from src.state import UserPreferences
 from src.tools import normalize_country_code
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"

@@ -33,10 +33,6 @@ _CURRENCY_CUE_PATTERNS = (
     ),
     re.compile(rf"\(\s*({_CURRENCY_TOKEN_PATTERN})\s*\)", re.IGNORECASE),
 )
-_PREF_MEMORY_VERB_RE = re.compile(
-    r"\b(?:remember|prefer|preferred|always|default|set(?:\s+my)?\s+currency)\b",
-    re.IGNORECASE,
-)
 
 
 def _extract_user_id(config: RunnableConfig | None) -> str:
@@ -89,5 +85,5 @@ def _extract_and_strip_currency_cue(text: str) -> tuple[str | None, bool, str]:
                 matched_currency = candidate
                 stripped = (stripped[: m.start()] + " " + stripped[m.end() :]).strip(" ,.;:-")
     stripped = re.sub(r"\s+", " ", stripped).strip()
-    remember_flag = bool(matched_currency and (_PREF_MEMORY_VERB_RE.search(cleaned) or True))
+    remember_flag = bool(matched_currency)
     return matched_currency, remember_flag, stripped

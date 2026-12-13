@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from src.analytics import (
-    compute_confidence,
     compute_percentile,
     compute_salary_stats,
     compute_volume_metrics,
