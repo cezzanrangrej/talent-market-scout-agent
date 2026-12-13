@@ -26,8 +26,8 @@ class ParsedQuery(BaseModel):
         description="City, metro, or region filter (e.g., 'Austin, TX' or 'London'). None means country-wide.",
     )
     country: str = Field(
-        default="us",
-        description="Two-letter Adzuna country code (e.g., 'us', 'gb', 'ca', 'au', 'de', 'in').",
+        default="",
+        description="Two-letter Adzuna country code (e.g., 'us', 'gb', 'ca', 'au', 'de', 'in'). Empty string if unspecified.",
     )
     remote_only: bool = Field(
         default=False,

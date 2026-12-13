@@ -10,6 +10,7 @@ from src.adzuna import (
     AdzunaConfigError,
     dedupe_jobs,
     fetch_adzuna_jobs,
+    normalize_country_code,
     search_adzuna_jobs,
 )
 
@@ -116,7 +117,10 @@ def broaden_node(state: AgentState) -> dict[str, Any]:
     parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
     retry_count = int(state.get("retry_count") or 0) + 1
 
-    base_role = parsed.role.strip() or "Software Engineer"
+    base_role = parsed.role.strip()
+    if not base_role:
+        raise ValueError("Cannot broaden search without a target role.")
+    effective_country = normalize_country_code(parsed.country, default="us")
     relaxed_role = SENIORITY_PREFIX_RE.sub("", base_role).strip() or base_role
     per_page = 50
 
@@ -137,17 +141,17 @@ def broaden_node(state: AgentState) -> dict[str, Any]:
         label = "broaden_retry_2_regional"
 
     if retry_count >= 2 and parsed.location and where_query != parsed.location:
-        target_label = where_query or f"{parsed.country.upper()} (Country-wide)"
+        target_label = where_query or f"{effective_country.upper()} (Country-wide)"
         effective_loc = f"{target_label} (broadened from {parsed.location})"
     else:
-        effective_loc = where_query or parsed.location or f"{parsed.country.upper()} (Country-wide)"
+        effective_loc = where_query or parsed.location or f"{effective_country.upper()} (Country-wide)"
 
     broadened_plan = SearchPlan(
         rationale=f"Broadened search after sparse initial sample ({strategy}).",
         queries=[
             SearchQuerySpec(
                 label=label,
-                country=parsed.country,
+                country=effective_country,
                 what=what_query,
                 where=where_query,
                 results_per_page=per_page,

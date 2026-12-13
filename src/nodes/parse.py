@@ -11,7 +11,7 @@ from langgraph.store.base import BaseStore
 from langgraph.types import interrupt
 
 from src import llm as llm_client
-from src.adzuna import COUNTRY_ALIASES, normalize_country_code
+from src.adzuna import COUNTRY_ALIASES, SUPPORTED_COUNTRIES, normalize_country_code
 from src.analytics import normalize_currency_code
 from src.config import get_default_country, get_max_results_per_query
 from src.nodes.memory import (
@@ -120,7 +120,20 @@ US_LOCATION_HINTS = {
 UK_LOCATION_HINTS = {"london", "manchester", "bristol", "cambridge", "edinburgh", "uk"}
 CA_LOCATION_HINTS = {"toronto", "vancouver", "montreal", "ottawa", "canada"}
 DE_LOCATION_HINTS = {"berlin", "munich", "hamburg", "frankfurt", "germany"}
-IN_LOCATION_HINTS = {"bengaluru", "bangalore", "hyderabad", "pune", "mumbai", "delhi", "india"}
+IN_LOCATION_HINTS = {
+    "bengaluru",
+    "bangalore",
+    "hyderabad",
+    "pune",
+    "mumbai",
+    "delhi",
+    "chennai",
+    "noida",
+    "gurugram",
+    "gurgaon",
+    "kolkata",
+    "india",
+}
 
 _DOMAIN_HIRING_WORDS = (
     GENERIC_ROLE_WORDS
@@ -231,7 +244,8 @@ _OFF_TOPIC_PATTERNS = (
 )
 
 
-def _infer_country_from_text(text: str, default_country: str = "us") -> str:
+def _infer_explicit_country(text: str) -> str:
+    """Return 2-letter Adzuna country code only when explicitly indicated in text, else ''."""
     lowered = text.lower()
     for alias, code in COUNTRY_ALIASES.items():
         if re.search(rf"\b{re.escape(alias)}\b", lowered):
@@ -246,7 +260,7 @@ def _infer_country_from_text(text: str, default_country: str = "us") -> str:
         return "in"
     if any(re.search(rf"\b{re.escape(h)}\b", lowered) for h in US_LOCATION_HINTS):
         return "us"
-    return normalize_country_code(default_country, default="us")
+    return ""
 
 
 def _has_hiring_intent(text: str) -> bool:
@@ -273,17 +287,17 @@ def _detect_off_topic_reason(text: str) -> str | None:
 
 
 def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuery:
-    """Deterministic fallback parser when running without an LLM key or in mock mode."""
+    """Deterministic fallback parser when running without an LLM key or on LLM failure."""
     requested_currency, remember_pref, stripped_for_role = _extract_and_strip_currency_cue(text)
     cleaned = re.sub(r"\s+", " ", stripped_for_role or text).strip()
     lowered = cleaned.lower()
 
-    country = _infer_country_from_text(cleaned, default_country=default_country)
+    explicit_country = _infer_explicit_country(cleaned)
     default_results = get_max_results_per_query()
     if requested_currency and not _has_hiring_intent(cleaned):
         return ParsedQuery(
             role="",
-            country=country,
+            country=explicit_country,
             max_days_old=30,
             results_per_query=max(5, min(50, default_results)),
             is_job_query=False,
@@ -296,7 +310,7 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
     if off_topic_reason is not None:
         return ParsedQuery(
             role="",
-            country=country,
+            country=explicit_country,
             max_days_old=30,
             results_per_query=max(5, min(50, default_results)),
             is_job_query=False,
@@ -338,8 +352,19 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
     elif "," in cleaned:
         left, right = cleaned.split(",", 1)
         if left.strip() and right.strip():
-            role_part = left.strip()
-            location = right.strip(" ,.")
+            # If the whole string is "<City>, <Country/State>" (e.g. "Austin, TX"), keep it as location
+            left_has_role = _has_hiring_intent(left)
+            if not left_has_role and _infer_explicit_country(cleaned):
+                location = cleaned.strip(" ,.")
+                role_part = ""
+            else:
+                role_part = left.strip()
+                location = right.strip(" ,.")
+
+    # If the location is just a country name (e.g., "in India"), keep location=None (country-wide)
+    if location and location.strip().lower() in COUNTRY_ALIASES:
+        explicit_country = explicit_country or COUNTRY_ALIASES[location.strip().lower()]
+        location = None
 
     # Strip boilerplate command phrases from role_part
     role_part = re.sub(
@@ -358,6 +383,11 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
         if re.search(rf"\b{re.escape(kw)}\b", cleaned, re.IGNORECASE):
             keywords.append(kw)
 
+    # Only use default_country when user gave a specific city/region whose country wasn't in our hints
+    country = explicit_country
+    if not country and location:
+        country = normalize_country_code(default_country, default="us")
+
     ambiguities: list[str] = []
     role_tokens = [tok.lower() for tok in re.findall(r"[a-zA-Z0-9+#-]+", role_part)]
     non_generic = [
@@ -370,6 +400,9 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
         ambiguities.append(
             f"Role '{role_part}' is too broad without a specialization (e.g., Backend, ML, Data, Product)."
         )
+
+    if not location and not country:
+        ambiguities.append("Target location or country is missing.")
 
     return ParsedQuery(
         role=role_part,
@@ -389,33 +422,151 @@ def _heuristic_parse_query(text: str, default_country: str = "us") -> ParsedQuer
     )
 
 
+def _extract_location_clarification(text: str, default_country: str) -> tuple[str | None, str]:
+    """Parse a pure-location clarification response such as 'Austin, TX' or 'India'."""
+    cleaned = re.sub(r"^(?:in|at|for|around|near)\s+", "", text.strip(), flags=re.IGNORECASE).strip(" ,.")
+    if not cleaned:
+        return None, ""
+    lowered = cleaned.lower()
+    tokens = [tok.lower() for tok in re.findall(r"[a-zA-Z0-9+#-]+", cleaned)]
+    if tokens and all(tok in GENERIC_ROLE_WORDS or tok in ROLE_STOPWORDS for tok in tokens):
+        return None, ""
+    explicit_country = _infer_explicit_country(cleaned)
+    if lowered in COUNTRY_ALIASES:
+        return None, COUNTRY_ALIASES[lowered]
+    if explicit_country:
+        return cleaned, explicit_country
+    if len(tokens) <= 4 and not _has_hiring_intent(cleaned):
+        return cleaned, normalize_country_code(default_country, default="us")
+    return None, ""
+
+
+def _validate_parsed_query(parsed: ParsedQuery) -> None:
+    """Validate structured ParsedQuery fields returned by an LLM."""
+    if not parsed.is_job_query:
+        if not (parsed.off_topic_reason or "").strip():
+            raise ValueError("ParsedQuery with is_job_query=False must provide off_topic_reason.")
+    if parsed.requested_currency is not None:
+        norm_cur = normalize_currency_code(parsed.requested_currency)
+        if not norm_cur:
+            raise ValueError(f"Unsupported currency '{parsed.requested_currency}' in ParsedQuery.")
+        parsed.requested_currency = norm_cur
+    raw_country = parsed.country.strip().lower()
+    if raw_country:
+        if raw_country in SUPPORTED_COUNTRIES:
+            parsed.country = raw_country
+        elif raw_country in COUNTRY_ALIASES:
+            parsed.country = COUNTRY_ALIASES[raw_country]
+        else:
+            raise ValueError(f"Unsupported Adzuna country code '{parsed.country}' in ParsedQuery.")
+
+
 def _needs_clarification(parsed: ParsedQuery, attempts: int) -> bool:
     if not parsed.is_job_query:
         return False
     if attempts >= 1:
         return False
+
+    needs_more = False
     role_clean = parsed.role.strip()
-    if not role_clean:
-        return True
     role_tokens = [tok.lower() for tok in re.findall(r"[a-zA-Z0-9+#-]+", role_clean)]
     meaningful = [
         tok for tok in role_tokens if tok not in GENERIC_ROLE_WORDS and tok not in ROLE_STOPWORDS
     ]
-    if not meaningful:
-        return True
-    if len(meaningful) == 1 and meaningful[0] in BROAD_SINGLE_WORD_ROLES:
-        if not parsed.ambiguity_reasons:
+    if not role_clean or not meaningful:
+        if not any("role" in r.lower() or "title" in r.lower() for r in parsed.ambiguity_reasons):
+            parsed.ambiguity_reasons.append("Target job title or specialization is missing.")
+        needs_more = True
+    elif len(meaningful) == 1 and meaningful[0] in BROAD_SINGLE_WORD_ROLES:
+        if not any("broad" in r.lower() or "specialization" in r.lower() for r in parsed.ambiguity_reasons):
             parsed.ambiguity_reasons.append(
                 f"Role '{role_clean}' is too broad without a specialization (e.g., Backend, ML, Data)."
             )
-        return True
+        needs_more = True
+
+    if not parsed.location and not parsed.country.strip():
+        if not any("location" in r.lower() or "country" in r.lower() for r in parsed.ambiguity_reasons):
+            parsed.ambiguity_reasons.append("Target location or country is missing.")
+        needs_more = True
+
     if any(
         kw in reason.lower()
         for reason in parsed.ambiguity_reasons
-        for kw in ("missing", "generic", "broad", "vague", "ambiguous")
+        for kw in ("missing", "generic", "broad", "vague", "ambiguous", "location", "country")
     ):
-        return True
-    return False
+        needs_more = True
+    return needs_more
+
+
+def _heuristic_parse_with_clarification(
+    raw_query: str,
+    user_clarification: str,
+    default_country: str = "us",
+) -> ParsedQuery:
+    """Merge heuristic parse results across raw_query and optional user_clarification."""
+    if not user_clarification:
+        return _heuristic_parse_query(raw_query, default_country=default_country)
+
+    clar_parsed = _heuristic_parse_query(user_clarification, default_country=default_country)
+    if not clar_parsed.is_job_query:
+        return clar_parsed
+
+    base_parsed = _heuristic_parse_query(raw_query, default_country=default_country)
+    if (
+        not clar_parsed.role
+        and not clar_parsed.location
+        and not clar_parsed.country
+        and base_parsed.role
+    ):
+        loc_val, ctry_val = _extract_location_clarification(user_clarification, default_country)
+        if loc_val or ctry_val:
+            clar_parsed.location = loc_val
+            clar_parsed.country = ctry_val
+
+    if not clar_parsed.role and not clar_parsed.location and not clar_parsed.country:
+        return base_parsed
+
+    merged_role = clar_parsed.role or base_parsed.role
+    if clar_parsed.location:
+        merged_location = clar_parsed.location
+        merged_country = clar_parsed.country or base_parsed.country
+    elif clar_parsed.country and clar_parsed.country != base_parsed.country:
+        merged_location = None
+        merged_country = clar_parsed.country
+    else:
+        merged_location = base_parsed.location
+        merged_country = clar_parsed.country or base_parsed.country
+
+    merged_keywords = list(dict.fromkeys([*base_parsed.keywords, *clar_parsed.keywords]))
+    merged_seniority = (
+        clar_parsed.seniority if clar_parsed.seniority != "unspecified" else base_parsed.seniority
+    )
+    merged_emp_type = (
+        clar_parsed.employment_type
+        if clar_parsed.employment_type != "unspecified"
+        else base_parsed.employment_type
+    )
+    merged_currency = clar_parsed.requested_currency or base_parsed.requested_currency
+    merged_remember = clar_parsed.remember_preference or base_parsed.remember_preference
+
+    merged = ParsedQuery(
+        role=merged_role,
+        keywords=merged_keywords,
+        location=merged_location,
+        country=merged_country,
+        remote_only=clar_parsed.remote_only or base_parsed.remote_only,
+        seniority=merged_seniority,
+        employment_type=merged_emp_type,
+        max_days_old=max(base_parsed.max_days_old, clar_parsed.max_days_old),
+        results_per_query=clar_parsed.results_per_query,
+        ambiguity_reasons=[],
+        is_job_query=True,
+        off_topic_reason=None,
+        requested_currency=merged_currency,
+        remember_preference=merged_remember,
+    )
+    _needs_clarification(merged, attempts=0)
+    return merged
 
 
 def intake_node(
@@ -438,10 +589,6 @@ def intake_node(
         get_default_country()
     )
 
-    combined_query = raw_query
-    if user_clarification:
-        combined_query = f"{raw_query}\nClarification from user: {user_clarification}".strip()
-
     intake_source = "heuristic"
     llm = llm_client._get_llm()
     if llm is not None:
@@ -451,33 +598,35 @@ def intake_node(
                 primary_llm=llm,
                 fallback_llm=fallback_llm,
                 build_runnable=lambda candidate: llm_client._build_structured_runnable(
-                    candidate, ParsedQuery
+                    candidate, ParsedQuery, validator=_validate_parsed_query
                 ),
-                messages=build_parse_messages(combined_query, default_country),
+                messages=build_parse_messages(
+                    raw_query=raw_query,
+                    user_clarification=user_clarification,
+                    stored_prefs=stored_prefs,
+                ),
             )
-            parsed.country = normalize_country_code(parsed.country, default=default_country)
         except Exception as exc:
             intake_source = f"fallback({type(exc).__name__}: {str(exc)[:80]})"
-            heuristic_input = user_clarification or combined_query
-            parsed = _heuristic_parse_query(heuristic_input, default_country=default_country)
+            parsed = _heuristic_parse_with_clarification(
+                raw_query, user_clarification, default_country=default_country
+            )
     else:
-        if user_clarification:
-            clar_parsed = _heuristic_parse_query(user_clarification, default_country=default_country)
-            if not clar_parsed.is_job_query:
-                parsed = clar_parsed
-            elif clar_parsed.role:
-                base_parsed = _heuristic_parse_query(raw_query, default_country=default_country)
-                if not clar_parsed.location and base_parsed.location:
-                    clar_parsed.location = base_parsed.location
-                    clar_parsed.country = base_parsed.country
-                if not clar_parsed.requested_currency and base_parsed.requested_currency:
-                    clar_parsed.requested_currency = base_parsed.requested_currency
-                    clar_parsed.remember_preference = base_parsed.remember_preference
-                parsed = clar_parsed
-            else:
-                parsed = _heuristic_parse_query(raw_query, default_country=default_country)
-        else:
-            parsed = _heuristic_parse_query(combined_query, default_country=default_country)
+        parsed = _heuristic_parse_with_clarification(
+            raw_query, user_clarification, default_country=default_country
+        )
+
+    # Apply persisted Store country preference only when query has no explicit country/location
+    if not parsed.location and not parsed.country.strip() and stored_prefs.preferred_country:
+        parsed.country = normalize_country_code(stored_prefs.preferred_country)
+
+    # Recompute ambiguity reasons cleanly when location is provided by user or Store
+    if parsed.location and not parsed.country.strip():
+        parsed.country = default_country
+    if parsed.is_job_query and (parsed.location or parsed.country.strip()):
+        parsed.ambiguity_reasons = [
+            r for r in parsed.ambiguity_reasons if "location or country is missing" not in r.lower()
+        ]
 
     # Deterministic currency preference & domain-guard backstop
     latest_text = user_clarification if user_clarification else raw_query
@@ -516,14 +665,22 @@ def intake_node(
             parsed.off_topic_reason
             or "Input does not appear to be a job-market or hiring request."
         )
-    elif attempts >= 1 and not parsed.role.strip():
-        if _has_hiring_intent(latest_text) or parsed.location or _has_hiring_intent(raw_query):
-            parsed.role = "Software Engineer"
-            parsed.ambiguity_reasons = []
-        else:
+    elif attempts >= 1:
+        missing_parts: list[str] = []
+        role_tokens = [tok.lower() for tok in re.findall(r"[a-zA-Z0-9+#-]+", parsed.role.strip())]
+        meaningful_role = [
+            tok for tok in role_tokens if tok not in GENERIC_ROLE_WORDS and tok not in ROLE_STOPWORDS
+        ]
+        if not parsed.role.strip() or not meaningful_role:
+            missing_parts.append("target job title")
+        if not parsed.location and not parsed.country.strip():
+            missing_parts.append("location or country")
+        if missing_parts:
             parsed.is_job_query = False
+            parsed.role = ""
             parsed.off_topic_reason = (
-                f"Clarification '{latest_text[:80]}' did not specify a target job title or hiring domain."
+                f"Still missing {' and '.join(missing_parts)} after clarification. "
+                "Please re-run with a specific role and location or country (no guess was made)."
             )
 
     out_of_scope = not parsed.is_job_query
@@ -550,13 +707,21 @@ def clarify_node(state: AgentState) -> dict[str, Any]:
     """Pause execution via LangGraph interrupt() to ask the user for missing search details."""
     parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
     attempts = int(state.get("clarification_attempts") or 0)
-    reasons = parsed.ambiguity_reasons or ["Target job title or specialization is missing."]
+    reasons = parsed.ambiguity_reasons or ["Target job title or location is missing."]
 
-    question = (
-        "Could you clarify the target job title or specialization you want to benchmark "
-        "(and optionally city/country, seniority, or remote preference)? "
-        f"[Reason: {'; '.join(reasons)}]"
-    )
+    missing_loc = not parsed.location and not parsed.country.strip()
+    has_role = bool(parsed.role.strip())
+    if has_role and missing_loc and not any("broad" in r.lower() or "role" in r.lower() for r in reasons):
+        question = (
+            f"Could you clarify which city, region, or country you want to benchmark for '{parsed.role}'? "
+            f"[Reason: {'; '.join(reasons)}]"
+        )
+    else:
+        question = (
+            "Could you clarify the target job title or specialization and city/country you want to benchmark "
+            "(and optionally seniority or remote preference)? "
+            f"[Reason: {'; '.join(reasons)}]"
+        )
 
     answer = interrupt(
         {

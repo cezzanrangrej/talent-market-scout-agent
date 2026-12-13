@@ -14,7 +14,10 @@ from src.state import AgentState, ParsedQuery, SearchPlan, SearchQuerySpec
 
 
 def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
-    role_what = parsed.role.strip() or "Software Engineer"
+    role_what = parsed.role.strip()
+    if not role_what:
+        raise ValueError("Cannot build a SearchPlan without a target role.")
+    effective_country = normalize_country_code(parsed.country, default="us")
     if parsed.keywords:
         top_kws = [kw for kw in parsed.keywords if kw.lower() not in role_what.lower()][:2]
         primary_what = f"{role_what} {' '.join(top_kws)}".strip()
@@ -29,7 +32,7 @@ def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
     queries: list[SearchQuerySpec] = [
         SearchQuerySpec(
             label="primary_page_1",
-            country=parsed.country,
+            country=effective_country,
             what=primary_what,
             where=parsed.location,
             results_per_page=per_page,
@@ -45,7 +48,7 @@ def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
         queries.append(
             SearchQuerySpec(
                 label="remote_variant",
-                country=parsed.country,
+                country=effective_country,
                 what=f"{role_what} remote",
                 where=parsed.location,
                 results_per_page=per_page,
@@ -58,7 +61,7 @@ def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
         queries.append(
             SearchQuerySpec(
                 label="primary_page_2",
-                country=parsed.country,
+                country=effective_country,
                 what=primary_what,
                 where=parsed.location,
                 results_per_page=per_page,
@@ -73,12 +76,26 @@ def _build_deterministic_plan(parsed: ParsedQuery) -> SearchPlan:
     return SearchPlan(
         rationale=(
             f"Run paginated search (up to {per_page * len(queries)} listings) for '{primary_what}' "
-            f"in country='{parsed.country}'"
+            f"in country='{effective_country}'"
             + (f" (where='{parsed.location}')" if parsed.location else "")
             + " keeping location scope consistent across pages."
         ),
         queries=queries,
     )
+
+
+def _parse_int_arg(value: Any, *, field_name: str, min_val: int, max_val: int, default: int) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        raise ValueError(f"Tool arg '{field_name}' must be an integer, got bool.")
+    try:
+        parsed_int = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Tool arg '{field_name}' must be an integer, got {value!r}.") from exc
+    if not (min_val <= parsed_int <= max_val):
+        raise ValueError(f"Tool arg '{field_name}'={parsed_int} out of bounds [{min_val}, {max_val}].")
+    return parsed_int
 
 
 def _plan_from_tool_calls(
@@ -87,24 +104,62 @@ def _plan_from_tool_calls(
     rationale: str = "",
 ) -> SearchPlan | None:
     """Convert LLM-emitted search_adzuna_jobs tool calls into a validated SearchPlan."""
+    target_country = normalize_country_code(parsed.country, default="us")
     queries: list[SearchQuerySpec] = []
     for idx, tc in enumerate(tool_calls):
-        if tc.get("name") != search_adzuna_jobs.name:
+        if not isinstance(tc, dict) or tc.get("name") != search_adzuna_jobs.name:
             continue
-        args = dict(tc.get("args") or {})
-        what = str(args.get("what") or parsed.role or "Software Engineer").strip()
-        page = max(1, min(10, int(args.get("page") or (idx + 1))))
+        raw_args = tc.get("args")
+        if not isinstance(raw_args, dict):
+            raise ValueError("Tool call args must be a dict.")
+        args = dict(raw_args)
+
+        what = str(args.get("what") or "").strip()
+        if not what:
+            raise ValueError("Tool call missing non-empty 'what' search terms.")
+
+        raw_country = str(args.get("country") or "").strip()
+        if raw_country:
+            norm_call_country = normalize_country_code(raw_country, default="")
+            if norm_call_country != target_country:
+                raise ValueError(
+                    f"Tool call country '{raw_country}' does not match target '{target_country}'."
+                )
+
+        raw_where = args.get("where")
+        if parsed.location:
+            if raw_where is not None and str(raw_where).strip():
+                if str(raw_where).strip().lower() != parsed.location.strip().lower():
+                    raise ValueError(
+                        f"Tool call where '{raw_where}' drifted from requested location '{parsed.location}'."
+                    )
+            where: str | None = parsed.location
+        else:
+            if raw_where is not None and str(raw_where).strip():
+                raise ValueError(
+                    f"Tool call set unexpected where='{raw_where}' for a country-wide query."
+                )
+            where = None
+
+        page = _parse_int_arg(args.get("page"), field_name="page", min_val=1, max_val=10, default=idx + 1)
+        max_days_old = _parse_int_arg(
+            args.get("max_days_old"), field_name="max_days_old", min_val=1, max_val=90, default=parsed.max_days_old
+        )
+        if args.get("results_per_page") is not None:
+            _parse_int_arg(
+                args.get("results_per_page"), field_name="results_per_page", min_val=1, max_val=50, default=50
+            )
+
         slug = re.sub(r"[^a-z0-9]+", "_", what.lower()).strip("_") or "query"
         label = f"{slug}_page_{page}"
-        where = parsed.location if parsed.location else (args.get("where") or None)
         queries.append(
             SearchQuerySpec(
                 label=label,
-                country=normalize_country_code(args.get("country"), default=parsed.country),
+                country=target_country,
                 what=what,
                 where=where,
                 results_per_page=50,
-                max_days_old=max(1, min(90, int(args.get("max_days_old") or parsed.max_days_old))),
+                max_days_old=max_days_old,
                 full_time=args.get("full_time"),
                 permanent=args.get("permanent"),
                 contract=args.get("contract"),
@@ -119,7 +174,7 @@ def _plan_from_tool_calls(
     if len(queries) == 1:
         first = queries[0]
         queries.append(
-            first.model_copy(update={"label": f"{first.label}_page_2", "page": first.page + 1})
+            first.model_copy(update={"label": f"{first.label}_page_2", "page": min(10, first.page + 1)})
         )
     return SearchPlan(
         rationale=rationale or f"Tool-planned search for '{parsed.role}' via {search_adzuna_jobs.name}.",
@@ -167,7 +222,8 @@ def plan_node(state: AgentState) -> dict[str, Any]:
     else:
         plan = _build_deterministic_plan(parsed)
 
-    initial_effective_loc = parsed.location or f"{parsed.country.upper()} (Country-wide)"
+    effective_country = normalize_country_code(parsed.country, default="us")
+    initial_effective_loc = parsed.location or f"{effective_country.upper()} (Country-wide)"
 
     return {
         "search_plan": plan.model_dump(),

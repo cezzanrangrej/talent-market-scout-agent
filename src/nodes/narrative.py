@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -426,13 +427,127 @@ def render_brief_markdown(
     return "\n".join(lines)
 
 
+_CURRENCY_AMOUNT_RE = re.compile(
+    r"(?:[$£€₹]|(?:USD|INR|GBP|EUR|CAD|AUD|SGD|CHF|NZD|BRL|MXN|PLN|ZAR)\s+)\d[\d,]*(?:\.\d+)?",
+    re.IGNORECASE,
+)
+_PERCENTILE_LABEL_RE = re.compile(r"\bP(?:10|25|50|75|90)\b", re.IGNORECASE)
+_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+_NUMBER_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_.])\d[\d,]*(?:\.\d+)?(?![A-Za-z0-9_])")
+_STANDARD_DOMAIN_NUMBERS = {0.0, 1.0, 2.0, 3.0, 7.0, 8.0, 10.0, 14.0, 15.0, 25.0, 30.0, 50.0, 75.0, 90.0, 100.0}
+
+
+def _collect_allowed_numbers(
+    analytics: MarketAnalytics,
+    parsed: ParsedQuery,
+    retry_count: int,
+) -> set[float]:
+    """Collect exact and formatted numeric values present in deterministic analytics."""
+    allowed: set[float] = set(_STANDARD_DOMAIN_NUMBERS)
+    allowed.add(float(MIN_SALARY_SAMPLE_FOR_MEDIAN))
+    allowed.add(float(retry_count))
+    allowed.add(float(parsed.max_days_old))
+    allowed.add(float(parsed.results_per_query))
+
+    def _add_val(val: float) -> None:
+        allowed.add(float(val))
+        allowed.add(float(int(val)))
+        allowed.add(float(round(val)))
+        allowed.add(float(round(val, 1)))
+        allowed.add(float(round(val, 2)))
+        allowed.add(float(round(val, 3)))
+        if 0.0 <= val <= 1.0:
+            pct = val * 100.0
+            allowed.add(float(pct))
+            allowed.add(float(int(pct)))
+            allowed.add(float(round(pct)))
+            allowed.add(float(round(pct, 1)))
+            allowed.add(float(round(pct, 2)))
+
+    def _walk(obj: Any) -> None:
+        if isinstance(obj, bool):
+            return
+        if isinstance(obj, (int, float)):
+            _add_val(float(obj))
+        elif isinstance(obj, dict):
+            for k, v in obj.items():
+                if k in {"id", "redirect_url"}:
+                    continue
+                _walk(v)
+        elif isinstance(obj, list):
+            for item in obj:
+                _walk(item)
+
+    _walk(analytics.model_dump())
+
+    sal = analytics.salary
+    vol = analytics.volume
+    if vol.deduped_count > 0:
+        _add_val(sal.reported_count / vol.deduped_count)
+        _add_val(sal.predicted_count / vol.deduped_count)
+    if sal.total_with_salary > 0:
+        _add_val(sal.reported_count / sal.total_with_salary)
+        _add_val(sal.predicted_count / sal.total_with_salary)
+
+    for text in analytics.confidence.warnings:
+        for tok in _NUMBER_TOKEN_RE.findall(text):
+            _add_val(float(tok.replace(",", "")))
+
+    return allowed
+
+
+def validate_market_brief(
+    brief: MarketBrief,
+    analytics: MarketAnalytics,
+    parsed: ParsedQuery,
+    retry_count: int = 0,
+) -> None:
+    """Validate MarketBrief completeness and ensure numbers/salaries match deterministic analytics."""
+    if not brief.headline.strip() or not brief.executive_summary.strip():
+        raise ValueError("MarketBrief headline and executive_summary must be non-empty.")
+
+    list_fields = (
+        brief.compensation_insights,
+        brief.demand_and_hiring_signals,
+        brief.skill_and_employer_landscape,
+        brief.caveats_and_confidence,
+        brief.recommended_actions,
+    )
+    for items in list_fields:
+        if any(not str(item).strip() for item in items):
+            raise ValueError("MarketBrief list sections must not contain blank items.")
+
+    all_text_parts = [brief.headline, brief.executive_summary]
+    for items in list_fields:
+        all_text_parts.extend(items)
+    combined_text = "\n".join(all_text_parts)
+
+    # Reject hallucinated salary amounts when no valid salary postings exist
+    if analytics.salary.median is None and analytics.salary.total_with_salary == 0:
+        if _CURRENCY_AMOUNT_RE.search(combined_text):
+            raise ValueError(
+                "MarketBrief cited currency salary figures despite zero valid salary samples."
+            )
+
+    allowed = _collect_allowed_numbers(analytics, parsed, retry_count)
+    cleaned_for_nums = _URL_RE.sub(" ", combined_text)
+    cleaned_for_nums = _PERCENTILE_LABEL_RE.sub(" ", cleaned_for_nums)
+    for raw_tok in _NUMBER_TOKEN_RE.findall(cleaned_for_nums):
+        num = float(raw_tok.replace(",", ""))
+        if not any(abs(num - cand) <= 1e-4 for cand in allowed):
+            raise ValueError(
+                f"MarketBrief contained ungrounded numeric value '{raw_tok}' not present in analytics."
+            )
+
+
 def brief_node(state: AgentState) -> dict[str, Any]:
     """Synthesize final structured JSON and Markdown Talent Market Brief."""
     parsed = ParsedQuery.model_validate(state.get("parsed_query") or {})
     analytics = MarketAnalytics.model_validate(state.get("analytics") or {})
     fetch_errors = state.get("fetch_errors") or []
     retry_count = int(state.get("retry_count") or 0)
-    effective_location = state.get("effective_location") or parsed.location or f"{parsed.country.upper()} (Country-wide)"
+    effective_country = normalize_country_code(parsed.country, default="us")
+    effective_location = state.get("effective_location") or parsed.location or f"{effective_country.upper()} (Country-wide)"
 
     brief_source = "deterministic"
     llm = llm_client._get_llm()
@@ -444,8 +559,12 @@ def brief_node(state: AgentState) -> dict[str, Any]:
         fallback_llm = llm_client._get_fallback_llm(llm)
 
         def _validate_brief(brief: MarketBrief) -> None:
-            if not brief.headline.strip() or not brief.executive_summary.strip():
-                raise ValueError("MarketBrief headline and executive_summary must be non-empty.")
+            validate_market_brief(
+                brief,
+                analytics=analytics,
+                parsed=parsed,
+                retry_count=retry_count,
+            )
 
         try:
             brief_obj, brief_source = llm_client._invoke_with_retries_and_fallback(

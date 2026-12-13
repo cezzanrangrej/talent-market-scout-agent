@@ -101,7 +101,20 @@ def _format_clarification_ui(interrupt_payload: dict[str, Any], raw_query: str) 
     reasons = [str(r) for r in (interrupt_payload.get("ambiguity_reasons") or []) if r]
     parsed_role = str(interrupt_payload.get("parsed_role") or "").strip()
 
-    if parsed_role and len(parsed_role.split()) <= 2:
+    has_role_issue = any(
+        word in reason.lower()
+        for reason in reasons
+        for word in ("broad", "role", "title", "generic", "specialization")
+    )
+    missing_location_only = (
+        bool(parsed_role)
+        and not has_role_issue
+        and any("location" in r.lower() or "country" in r.lower() for r in reasons)
+    )
+    if missing_location_only:
+        headline = f"Where are you hiring for {parsed_role}?"
+        detail = reasons[0]
+    elif parsed_role and len(parsed_role.split()) <= 2:
         singular = _singular_role_word(parsed_role.split()[-1])
         display_plural = parsed_role.strip().capitalize()
         headline = f"Which kind of {singular}, and where?"
